@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  BarChart3,
   Bell,
   BellOff,
   CheckCircle2,
   Clock3,
   RefreshCw,
+  ScrollText,
   Send,
   Sparkles,
   Trash2,
+  Waypoints,
   XCircle,
 } from "lucide-react";
 import { api } from "../api/client";
@@ -17,6 +20,7 @@ import AlertInventoryTab from "../components/alerts/AlertInventoryTab";
 import RoutingBoard from "../components/alerts/RoutingBoard";
 import Tabs from "../components/ui/Tabs";
 import { useConfig } from "../context/ConfigContext";
+import { alertExploreLinks } from "../lib/alertLinks";
 import { openAgentChat } from "../lib/agent";
 import { isPartitionDenied, pickDefaultPartition } from "../lib/partitionAccess";
 import type {
@@ -445,6 +449,11 @@ export default function AlertsPage() {
     setNotice("Triage session opened in Agent");
   };
 
+  const exploreLinks = useMemo(
+    () => (selected ? alertExploreLinks(selected) : []),
+    [selected]
+  );
+
   const createSilence = async () => {
     if (!silenceFor) return;
     setSaving(true);
@@ -829,6 +838,21 @@ export default function AlertsPage() {
                             <Sparkles size={12} /> Triage
                           </button>
                         )}
+                        {exploreLinks.map((link) => (
+                          <Link
+                            key={link.key}
+                            to={link.to}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn text-xs"
+                            title={`Open ${link.label} for this alert`}
+                          >
+                            {link.key === "logs" && <ScrollText size={12} />}
+                            {link.key === "traces" && <Waypoints size={12} />}
+                            {link.key === "metrics" && <BarChart3 size={12} />}
+                            {link.label}
+                          </Link>
+                        ))}
                         {can(caps, "alerts.ack") && (
                           <button type="button" onClick={() => void acknowledge(selected)} className="btn text-xs">
                             {selected.acked ? "Unack" : "Ack"}
@@ -839,8 +863,15 @@ export default function AlertsPage() {
                             Silence
                           </button>
                         )}
-                        {selected.labels.runbook_url && (
-                          <a href={selected.labels.runbook_url} target="_blank" rel="noreferrer" className="btn text-xs">Runbook</a>
+                        {(selected.annotations?.runbook_url || selected.labels.runbook_url) && (
+                          <a
+                            href={selected.annotations?.runbook_url || selected.labels.runbook_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn text-xs"
+                          >
+                            Runbook
+                          </a>
                         )}
                       </div>
                     </div>

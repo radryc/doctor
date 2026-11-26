@@ -892,6 +892,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/v1/rules/", s.handleRulesProxy)
 	mux.HandleFunc("/v1/alerts", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/alerts/", s.handleSentinelProxy)
+	mux.HandleFunc("/v1/slos", s.handleSentinelProxy)
+	mux.HandleFunc("/v1/slos/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/incidents", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/incidents/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/alert-sets", s.handleSentinelProxy)
@@ -1059,6 +1061,14 @@ func (s *Service) handleSentinelProxy(w http.ResponseWriter, r *http.Request) {
 			if !s.policyGate.CanSeePartition(identity, partition) {
 				writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 				return
+			}
+			// A partition-scoped admin or maintainer may mutate alerts, SLOs,
+			// and rules for that partition even when they are not a global
+			// admin (IsAdmin requires a "*" grant). The forwarded Admin flag
+			// stays bounded by the partition access header below.
+			switch s.policyGate.Role(identity, partition) {
+			case authz.RoleAdmin, authz.RoleMaintainer:
+				cloned.Header.Set("X-Doctor-Admin", "true")
 			}
 			cloned.Header.Set("X-Doctor-Partition-Access", partition)
 		} else if s.policyGate != nil {

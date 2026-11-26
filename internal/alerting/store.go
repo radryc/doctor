@@ -36,6 +36,10 @@ type Store struct {
 	Token     string
 	Root      string
 	Principal string
+	// DefaultReceiver names the built-in fcb receiver installed when a
+	// partition has no stored routing document. An empty name keeps the
+	// historical behaviour of having no default destination.
+	DefaultReceiver string
 }
 
 // NewStore builds a store rooted at root (default /doctor/v1/alerts).
@@ -577,13 +581,13 @@ func (s *Store) DeleteSilence(ctx context.Context, tenant, partition, id string)
 	return err
 }
 
-// GetReceiverConfig loads notification receivers/routes, returning a default
-// local config when none is stored.
+// GetReceiverConfig loads notification receivers/routes, returning the
+// built-in fallback when none is stored.
 func (s *Store) GetReceiverConfig(ctx context.Context) (*ReceiverConfig, error) {
 	data, err := s.Files.ReadFile(ctx, s.receiverPath())
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return DefaultReceiverConfig(), nil
+			return DefaultReceiverConfig(s.DefaultReceiver), nil
 		}
 		return nil, err
 	}
@@ -1045,9 +1049,29 @@ func (s *Store) latestVersion(ctx context.Context, logicalPath string) string {
 	return versions[0].VersionID
 }
 
-// DefaultReceiverConfig returns a no-op config with a local webhook placeholder.
-func DefaultReceiverConfig() *ReceiverConfig {
-	return &ReceiverConfig{}
+// DefaultFCBReceiverName is the built-in receiver installed for partitions
+// without routing. It can be overridden with DOCTOR_SENTINEL_DEFAULT_RECEIVER.
+const DefaultFCBReceiverName = "fcb"
+
+// DefaultReceiverConfig returns the built-in routing used when a partition has
+// no stored configuration. A non-empty name installs an FCB receiver with that
+// name and makes it the default destination; an empty name disables the
+// fallback. The receiver uses the Sentinel-wide fcm-bridge backend configured
+// by DOCTOR_SENTINEL_FCB_* (an empty target means the backend's on-call
+// rotation or default topic).
+func DefaultReceiverConfig(name string) *ReceiverConfig {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return &ReceiverConfig{}
+	}
+	return &ReceiverConfig{
+		Receivers: []Receiver{{
+			Name:        name,
+			Type:        "fcb",
+			Description: "built-in default (fcm-bridge)",
+		}},
+		DefaultReceiver: name,
+	}
 }
 
 // MemoryStore is an in-memory FileStore for tests and local development.

@@ -186,6 +186,13 @@ while anything else in the partition falls back to Slack. To route all Guardian
 alerts together, use the same receiver for all three entries. Removing the
 explicit route falls back to the partition destination or default route.
 
+Partitions that have never had routing saved use a built-in `fcb` receiver as
+their default destination, so the mobile app receives alerts without any
+configuration. Set `DOCTOR_SENTINEL_DEFAULT_RECEIVER` to another name to rename
+that built-in receiver, or to an empty value to disable it. A stored partition
+routing document or legacy `config/receivers.yaml` always overrides the
+built-in default.
+
 
 ## Guardian alert policy
 
@@ -432,6 +439,7 @@ DOCTOR_SENTINEL_FCB_BACKEND_URL=...
 DOCTOR_SENTINEL_FCB_WEBHOOK_SECRET=...
 DOCTOR_SENTINEL_FCB_ACK_SECRET=...
 DOCTOR_SENTINEL_FCB_DEFAULT_TOPIC=...
+DOCTOR_SENTINEL_DEFAULT_RECEIVER=fcb
 ```
 
 MonoFS uses `DOCTOR_MONOFS_LOGENGINE_ADDR` and `DOCTOR_MONOFS_TOKEN`.

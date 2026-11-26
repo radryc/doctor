@@ -14,6 +14,8 @@ import FleetDashboard from "./pages/FleetDashboard";
 import RecordingRulesPage from "./pages/RecordingRulesPage";
 import QuotaPage from "./pages/QuotaPage";
 import AlertsPage from "./pages/AlertsPage";
+import SLOsPage from "./pages/SLOsPage";
+import SLODetailPage from "./pages/SLODetailPage";
 import IncidentsPage from "./pages/IncidentsPage";
 import IncidentDetailPage from "./pages/IncidentDetailPage";
 import PartitionViewPage from "./pages/PartitionViewPage";
@@ -37,6 +39,8 @@ export default function App() {
             <Route path="/quota" element={<QuotaPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/alerts/*" element={<AlertsPage />} />
+            <Route path="/slos" element={<SLOsPage />} />
+            <Route path="/slos/:id" element={<SLODetailPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
             <Route path="/incidents/:id" element={<IncidentDetailPage />} />
             <Route path="/traces" element={<TracesPage />} />

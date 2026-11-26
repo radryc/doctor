@@ -148,3 +148,17 @@ groups:
 		t.Fatalf("refs = %+v err=%v", refs, err)
 	}
 }
+
+// PromInstant returns the unwrapped data object, while some callers construct
+// the full Prometheus envelope. Both must yield the same samples.
+func TestPrometheusResultSliceAcceptsBothShapes(t *testing.T) {
+	samples := []any{map[string]any{"metric": map[string]any{"service": "a"}}}
+	wrapped := map[string]any{"data": map[string]any{"result": samples}}
+	unwrapped := map[string]any{"result": samples}
+	if got := prometheusResultSlice(wrapped); len(got) != 1 {
+		t.Fatalf("wrapped: got %#v", got)
+	}
+	if got := prometheusResultSlice(unwrapped); len(got) != 1 {
+		t.Fatalf("unwrapped: got %#v", got)
+	}
+}

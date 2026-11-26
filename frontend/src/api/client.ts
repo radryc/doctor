@@ -39,6 +39,13 @@ import type {
   Postmortem,
 } from "../types/incidents";
 import type {
+  SLO,
+  SLOListResponse,
+  SLOSeries,
+  SLOView,
+  SLOSuggestionListResponse,
+} from "../types/slo";
+import type {
   Alert,
   AlertListResponse,
   AlertInventoryResponse,
@@ -321,6 +328,60 @@ export const api = {
     const query = params?.toString();
     return fetchJSON<ProbesResponse>(
       `/v1/guardian/probes${query ? `?${query}` : ""}`
+    );
+  },
+
+  // ── SLOs ───────────────────────────────────────────────────────────────────
+  listSLOs: (params?: URLSearchParams) => {
+    const query = params?.toString();
+    return fetchJSON<SLOListResponse>(`/v1/slos${query ? `?${query}` : ""}`);
+  },
+
+  getSLO: (id: string, params?: URLSearchParams) => {
+    const query = params?.toString();
+    return fetchJSON<SLOView>(`/v1/slos/${encodeURIComponent(id)}${query ? `?${query}` : ""}`);
+  },
+
+  getSLOSeries: (id: string, params: URLSearchParams) => {
+    const query = params.toString();
+    return fetchJSON<SLOSeries>(`/v1/slos/${encodeURIComponent(id)}/series${query ? `?${query}` : ""}`);
+  },
+
+  createSLO: (slo: SLO, params?: URLSearchParams) => {
+    const query = params?.toString();
+    return fetchJSONBody<SLO>(`/v1/slos${query ? `?${query}` : ""}`, "POST", slo);
+  },
+
+  updateSLO: (id: string, slo: SLO, params?: URLSearchParams) => {
+    const query = params?.toString();
+    return fetchJSONBody<SLO>(
+      `/v1/slos/${encodeURIComponent(id)}${query ? `?${query}` : ""}`,
+      "PUT",
+      slo
+    );
+  },
+
+  deleteSLO: (id: string, params?: URLSearchParams) => {
+    const query = params?.toString();
+    return fetchJSON<{ status: string; id: string }>(
+      `/v1/slos/${encodeURIComponent(id)}${query ? `?${query}` : ""}`,
+      "DELETE"
+    );
+  },
+
+  listSLOSuggestions: (params?: URLSearchParams) => {
+    const query = params?.toString();
+    return fetchJSON<SLOSuggestionListResponse>(
+      `/v1/slos/suggestions${query ? `?${query}` : ""}`
+    );
+  },
+
+  dismissSLOSuggestion: (key: string, params?: URLSearchParams) => {
+    const query = params?.toString();
+    return fetchJSONBody<{ status: string; key: string }>(
+      `/v1/slos/suggestions/dismiss${query ? `?${query}` : ""}`,
+      "POST",
+      { key }
     );
   },
 

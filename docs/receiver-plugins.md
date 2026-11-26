@@ -222,6 +222,13 @@ Routing works exactly as before: point `partitionReceiver`, `defaultReceiver`,
 `alertRoutes`, or an individual route at different `fcb` receivers to give each
 routing target its own topic.
 
+Sentinel also uses FCB as the built-in default receiver. Partitions with no
+stored routing document deliver to an `fcb` receiver named `fcb`, so the mobile
+app receives alerts out of the box. Override the name with
+`DOCTOR_SENTINEL_DEFAULT_RECEIVER`, or set it to an empty value to disable the
+built-in fallback. The default is only installed when `FCB_ENABLED` is true;
+saved routing always takes precedence.
+
 ### Device acknowledgements
 
 `notfify/fcm-bridge` posts `doctor.android.ack/v1` back to Sentinel when a paged

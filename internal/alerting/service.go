@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -36,6 +37,10 @@ type Service struct {
 	Querier         Querier
 	Logger          *log.Logger
 	Now             func() time.Time
+	// UIBaseURL is the browser-facing Doctor origin. When set, every alert
+	// gains doctor.logs_url / doctor.traces_url / doctor.metrics_url
+	// annotations so notifications link straight to the telemetry views.
+	UIBaseURL string
 	// Wake is signalled after a successful alert transition so the incident
 	// reconciler can react immediately instead of waiting for its next tick.
 	Wake func()
@@ -45,6 +50,78 @@ func (s *Service) wake() {
 	if s != nil && s.Wake != nil {
 		s.Wake()
 	}
+}
+
+// withExploreLinks adds Doctor UI deep links (logs, traces, metrics) to the
+// alert annotations so notifications and external consumers land on the right
+// telemetry view. Source-provided annotations always win.
+func (s *Service) withExploreLinks(alert Alert) map[string]string {
+	annotations := alert.Annotations
+	base := strings.TrimRight(strings.TrimSpace(s.UIBaseURL), "/")
+	partition := firstNonEmpty(
+		strings.TrimSpace(alert.Partition),
+		strings.TrimSpace(alert.Labels["partition"]),
+		strings.TrimSpace(alert.Labels["guardian_partition"]),
+	)
+	if base == "" || partition == "" {
+		return annotations
+	}
+	if annotations == nil {
+		annotations = map[string]string{}
+	}
+	tenant := firstNonEmpty(strings.TrimSpace(alert.Tenant), "default")
+	service := firstNonEmpty(
+		strings.TrimSpace(alert.Labels["service"]),
+		strings.TrimSpace(alert.Labels["guardian_service"]),
+	)
+	intent := firstNonEmpty(
+		strings.TrimSpace(alert.Labels["guardian_intent"]),
+		strings.TrimSpace(alert.Labels["intent"]),
+	)
+	asset := firstNonEmpty(
+		strings.TrimSpace(alert.Labels["guardian_asset"]),
+		strings.TrimSpace(alert.Labels["asset"]),
+	)
+
+	link := func(view string, params url.Values) string {
+		return base + "/#/" + view + "?" + params.Encode()
+	}
+	common := func() url.Values {
+		values := url.Values{}
+		values.Set("tenant", tenant)
+		values.Set("partition", partition)
+		return values
+	}
+
+	logs := common()
+	logs.Set("range", "60")
+	logs.Set("sev", "ERR")
+	if service != "" {
+		logs.Set("service", service)
+	}
+	traces := common()
+	traces.Set("range", "60")
+	if service != "" {
+		traces.Set("service", service)
+	}
+	metrics := common()
+	if intent != "" {
+		metrics.Set("intent", intent)
+	}
+	if asset != "" {
+		metrics.Set("asset", asset)
+	}
+
+	for key, value := range map[string]string{
+		"doctor.logs_url":    link("logs", logs),
+		"doctor.traces_url":  link("traces", traces),
+		"doctor.metrics_url": link("metrics", metrics),
+	} {
+		if strings.TrimSpace(annotations[key]) == "" {
+			annotations[key] = value
+		}
+	}
+	return annotations
 }
 
 // IngestGuardian validates and normalizes a Guardian alert.
@@ -119,6 +196,7 @@ func (s *Service) Apply(ctx context.Context, incoming Alert) (*Alert, error) {
 	if incoming.ID == "" {
 		incoming.ID = incoming.Fingerprint
 	}
+	incoming.Annotations = s.withExploreLinks(incoming)
 
 	// The notification decision depends on the previous state, so the write
 	// must be conditional on the version that was read. Without this, two

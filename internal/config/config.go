@@ -366,6 +366,7 @@ type SentinelConfig struct {
 	QueryURL             string
 	QueryToken           string
 	StoreRoot            string
+	SLORoot              string
 	DefaultTenant        string
 	MonoFSLogEngineAddr  string
 	MonoFSToken          string
@@ -380,6 +381,9 @@ type SentinelConfig struct {
 	IdentityHMACSecret   string
 	AuthAllowAll         bool
 	DeliveryEnabled      bool
+	SLOInterval          time.Duration
+	SLOAutoCreate        bool
+	SLOMaxAutoCreate     int
 	PollInterval         time.Duration
 	EvalShards           int
 	ShardIndex           int
@@ -393,6 +397,10 @@ type SentinelConfig struct {
 	IncidentAgentToken   string
 	IncidentBaseURL      string
 	IncidentAgentTimeout time.Duration
+	// UIBaseURL is the browser-facing Doctor origin (for example
+	// http://localhost:18080). Sentinels add doctor.*_url annotations to
+	// alerts so notifications link to logs, traces, and metrics.
+	UIBaseURL            string
 	WebhookRequireHTTPS  bool
 	WebhookAllowPrivate  bool
 	WebhookAllowLoopback bool
@@ -425,6 +433,11 @@ type SentinelConfig struct {
 	FCBAckSecret    string
 	FCBDefaultTopic string
 	FCBTimeout      time.Duration
+	// DefaultReceiver names the built-in FCB receiver used for partitions that
+	// have no stored routing document. It defaults to "fcb"; set it to an
+	// empty value to disable the built-in fallback, or to another name to
+	// rename the receiver. Stored routing always overrides it.
+	DefaultReceiver string
 }
 
 // LoadSentinel loads the doctor-sentinel configuration from the environment.
@@ -439,12 +452,19 @@ func LoadSentinel(service string) SentinelConfig {
 	}
 	fcbBackendURL := envString("DOCTOR_SENTINEL_FCB_BACKEND_URL", envString("DOCTOR_FCB_BACKEND_URL", ""))
 	fcbWebhookSecret := envString("DOCTOR_SENTINEL_FCB_WEBHOOK_SECRET", envString("DOCTOR_FCB_WEBHOOK_SECRET", ""))
+	// Unlike other string settings, an explicitly empty default receiver is
+	// meaningful: it disables the built-in FCB fallback.
+	defaultReceiver := "fcb"
+	if value, ok := os.LookupEnv("DOCTOR_SENTINEL_DEFAULT_RECEIVER"); ok {
+		defaultReceiver = strings.TrimSpace(value)
+	}
 	return SentinelConfig{
 		Enabled:              envBool("DOCTOR_SENTINEL_ENABLED", true),
 		HTTPAddr:             envString("DOCTOR_SENTINEL_HTTP_ADDR", ":18082"),
 		QueryURL:             envString("DOCTOR_SENTINEL_QUERY_URL", ""),
 		QueryToken:           envString("DOCTOR_SENTINEL_QUERY_TOKEN", ""),
 		StoreRoot:            envString("DOCTOR_SENTINEL_STORE_ROOT", "/doctor/v1/alerts"),
+		SLORoot:              envString("DOCTOR_SENTINEL_SLO_ROOT", "/doctor/v1/slo"),
 		DefaultTenant:        envString("DOCTOR_SENTINEL_DEFAULT_TENANT", "default"),
 		MonoFSLogEngineAddr:  envString("DOCTOR_MONOFS_LOGENGINE_ADDR", ""),
 		MonoFSToken:          envString("DOCTOR_MONOFS_TOKEN", ""),
@@ -459,6 +479,9 @@ func LoadSentinel(service string) SentinelConfig {
 		IdentityHMACSecret:   envString("DOCTOR_SENTINEL_IDENTITY_SECRET", ""),
 		AuthAllowAll:         envBool("DOCTOR_SENTINEL_AUTH_ALLOW_ALL", false),
 		DeliveryEnabled:      envBool("DOCTOR_SENTINEL_DELIVERY_ENABLED", true),
+		SLOInterval:          envDuration("DOCTOR_SENTINEL_SLO_INTERVAL", 30*time.Second),
+		SLOAutoCreate:        envBool("DOCTOR_SENTINEL_SLO_AUTO_CREATE", true),
+		SLOMaxAutoCreate:     int(envInt64("DOCTOR_SENTINEL_SLO_MAX_AUTO", 100)),
 		PollInterval:         envDuration("DOCTOR_SENTINEL_POLL_INTERVAL", 30*time.Second),
 		EvalShards:           int(envInt64("DOCTOR_SENTINEL_EVAL_SHARDS", 1)),
 		ShardIndex:           int(envInt64("DOCTOR_SENTINEL_SHARD_INDEX", 0)),
@@ -472,6 +495,7 @@ func LoadSentinel(service string) SentinelConfig {
 		IncidentAgentToken:   envString("DOCTOR_SENTINEL_AGENT_TOKEN", ""),
 		IncidentBaseURL:      envString("DOCTOR_SENTINEL_BASE_URL", ""),
 		IncidentAgentTimeout: envDuration("DOCTOR_SENTINEL_AGENT_TIMEOUT", 120*time.Second),
+		UIBaseURL:            envString("DOCTOR_SENTINEL_UI_URL", envString("DOCTOR_SENTINEL_BASE_URL", "")),
 		WebhookRequireHTTPS:  envBool("DOCTOR_SENTINEL_WEBHOOK_REQUIRE_HTTPS", false),
 		WebhookAllowPrivate:  envBool("DOCTOR_SENTINEL_WEBHOOK_ALLOW_PRIVATE", false),
 		WebhookAllowLoopback: envBool("DOCTOR_SENTINEL_WEBHOOK_ALLOW_LOOPBACK", false),
@@ -498,6 +522,7 @@ func LoadSentinel(service string) SentinelConfig {
 		FCBAckSecret:     envString("DOCTOR_SENTINEL_FCB_ACK_SECRET", envString("DOCTOR_FCB_ACK_SECRET", fcbWebhookSecret)),
 		FCBDefaultTopic:  envString("DOCTOR_SENTINEL_FCB_DEFAULT_TOPIC", envString("DOCTOR_FCB_DEFAULT_TOPIC", "")),
 		FCBTimeout:       envDuration("DOCTOR_SENTINEL_FCB_TIMEOUT", envDuration("DOCTOR_FCB_TIMEOUT", 10*time.Second)),
+		DefaultReceiver:  defaultReceiver,
 	}
 }
 

@@ -31,6 +31,9 @@ users:
   admin@example.com:
     partitions: ["*"]
     role: admin
+  scoped@example.com:
+    partitions: [doctor]
+    role: admin
 aws_bindings:
   - partition: aws-x
     account: "123456789012"
@@ -379,5 +382,24 @@ func TestCanReadAudit(t *testing.T) {
 	observe := newTestGate(t, false)
 	if !observe.CanReadAudit(foo()) {
 		t.Fatal("observe-only gate must allow audit reads")
+	}
+}
+
+// An admin grant scoped to explicit partitions is not a global admin, but it
+// must still hold the admin role on those partitions (Sentinel write access).
+func TestRoleIsPartitionScoped(t *testing.T) {
+	gate := newTestGate(t, true)
+	id := authz.Identity{Subject: "scoped", Email: "scoped@example.com"}
+	if gate.IsAdmin(id) {
+		t.Fatal("partition-scoped admin must not be a global admin")
+	}
+	if got := gate.Role(id, "doctor"); got != authz.RoleAdmin {
+		t.Fatalf("Role(doctor) = %q, want admin", got)
+	}
+	if got := gate.Role(id, "aws-x"); got != "" {
+		t.Fatalf("Role(aws-x) = %q, want none", got)
+	}
+	if got := gate.Role(admin(), "anything"); got != authz.RoleAdmin {
+		t.Fatalf("Role(admin, anything) = %q, want admin", got)
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"net/http"
@@ -32,6 +33,12 @@ func main() {
 	if !cfg.Enabled {
 		log.Fatal("doctor-sentinel is disabled (DOCTOR_SENTINEL_ENABLED=false)")
 	}
+	// --default-receiver overrides DOCTOR_SENTINEL_DEFAULT_RECEIVER. An empty
+	// value disables the built-in FCB fallback.
+	defaultReceiver := flag.String("default-receiver", cfg.DefaultReceiver,
+		"built-in FCB default receiver for partitions without routing (empty disables)")
+	flag.Parse()
+	cfg.DefaultReceiver = strings.TrimSpace(*defaultReceiver)
 	tlsEnv, err := tlsconfig.Load()
 	if err != nil {
 		log.Fatalf("load STRATA_TLS_* configuration: %v", err)
@@ -58,6 +65,24 @@ func main() {
 	}
 
 	store := alerting.NewStore(files, cfg.MonoFSToken, cfg.StoreRoot)
+	sloStore := alerting.NewSLOStore(files, cfg.MonoFSToken, cfg.SLORoot)
+	sloService := &alerting.SLOService{
+		Store:         sloStore,
+		Logger:        log.Default(),
+		DefaultTenant: cfg.DefaultTenant,
+		AutoCreate:    cfg.SLOAutoCreate,
+		MaxAutoCreate: cfg.SLOMaxAutoCreate,
+		ShardIndex:    cfg.ShardIndex,
+		ShardCount:    cfg.EvalShards,
+	}
+	// Partitions without a routing document fall back to the built-in FCB
+	// receiver so the mobile app receives alerts out of the box. Stored
+	// routing and DOCTOR_SENTINEL_DEFAULT_RECEIVER (empty disables) override it.
+	store.DefaultReceiver = cfg.DefaultReceiver
+	if store.DefaultReceiver != "" && !cfg.FCBEnabled {
+		log.Printf("sentinel: ignoring built-in default receiver %q because the FCB backend is disabled (set DOCTOR_SENTINEL_DEFAULT_RECEIVER= to silence this)", store.DefaultReceiver)
+		store.DefaultReceiver = ""
+	}
 	alertWake := make(chan struct{}, 1)
 	service := &alerting.Service{
 		Store:           store,
@@ -65,6 +90,7 @@ func main() {
 		GuardianHMACKey: []byte(cfg.GuardianHMACSecret),
 		DeliveryEnabled: cfg.DeliveryEnabled,
 		Logger:          log.Default(),
+		UIBaseURL:       cfg.UIBaseURL,
 		Wake: func() {
 			select {
 			case alertWake <- struct{}{}:
@@ -72,6 +98,7 @@ func main() {
 			}
 		},
 	}
+	sloService.Alerts = service
 	go func() {
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
@@ -103,11 +130,31 @@ func main() {
 			cfg.RulerID, cfg.ShardIndex, cfg.LeaseTTL, cfg.LeaseRenew, log.Default(),
 		)
 		go lease.Run(ctx, scheduler.Run)
+		sloService.Querier = service.Querier
+		go func() {
+			interval := cfg.SLOInterval
+			if interval <= 0 {
+				interval = 30 * time.Second
+			}
+			sloService.EvaluateAll(ctx)
+			ticker := time.NewTicker(interval)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					sloService.EvaluateAll(ctx)
+				}
+			}
+		}()
 		log.Printf("sentinel rule evaluation enabled via %s (shard %d/%d)", cfg.QueryURL, cfg.ShardIndex, cfg.EvalShards)
+		log.Printf("sentinel SLO evaluation enabled (interval=%s, auto-create=%t)", cfg.SLOInterval, cfg.SLOAutoCreate)
 	}
 	api := &alerting.API{
 		Store:              store,
 		Service:            service,
+		SLOs:               sloService,
 		Logger:             log.Default(),
 		AllowAll:           cfg.AuthAllowAll,
 		ServiceToken:       cfg.ServiceToken,
@@ -262,7 +309,7 @@ func main() {
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: auditlog.MutationMiddleware("doctor-sentinel",
-			"/v1/alerts", "/v1/alert-sets", "/v1/incidents", "/v1/incident-policy", "/api/v2/")(rootHandler),
+			"/v1/alerts", "/v1/alert-sets", "/v1/incidents", "/v1/incident-policy", "/v1/slos", "/api/v2/")(rootHandler),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
