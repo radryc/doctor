@@ -60,6 +60,33 @@ jobs:
       - name: Vet
         working-directory: doctor
         run: go vet ./...
+
+  vulnerability:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: doctor
+      - uses: actions/checkout@v7
+        with:
+          repository: radryc/monofs
+          path: monofs
+      - uses: actions/checkout@v7
+        with:
+          repository: radryc/kvs
+          path: kvs
+      - uses: actions/checkout@v7
+        with:
+          repository: radryc/cfg
+          path: cfg
+      - uses: actions/checkout@v7
+        with:
+          repository: radryc/prefetcher
+          path: prefetcher
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: doctor/go.mod
+          cache-dependency-path: doctor/go.sum
       - name: Vulnerability scan
         uses: golang/govulncheck-action@v1
         with:
