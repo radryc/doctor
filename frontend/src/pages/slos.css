@@ -191,6 +191,10 @@
   color: #f87171;
 }
 
+.slo-icon-btn--edit:hover {
+  color: #7dd3fc;
+}
+
 .slo-hint {
   margin: 0;
   color: var(--strata-muted, #8b9bb0);

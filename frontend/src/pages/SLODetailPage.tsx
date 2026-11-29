@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Clock,
+  Pencil,
   RefreshCw,
   Target,
   TriangleAlert,
@@ -11,10 +12,11 @@ import {
 import type { EChartsCoreOption } from "echarts/core";
 import { api } from "../api/client";
 import EChart from "../components/charts/EChart";
+import SLOObjectiveModal from "../components/slo/SLOObjectiveModal";
 import { useConfig } from "../context/ConfigContext";
 import { useChartTheme } from "../lib/chartTheme";
 import type { Incident } from "../types/incidents";
-import type { SLOSeries, SLOView } from "../types/slo";
+import type { SLO, SLOSeries, SLOView } from "../types/slo";
 import "./slos.css";
 
 type RangeKey = "24h" | "7d" | "28d";
@@ -88,6 +90,7 @@ export default function SLODetailPage() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     if (!id || !partition) return;
@@ -322,11 +325,30 @@ export default function SLODetailPage() {
               </button>
             ))}
           </div>
+          <button
+            className="slo-ghost"
+            onClick={() => setEditing(true)}
+            disabled={!view}
+            title="Edit the objective and evaluation window"
+          >
+            <Pencil size={12} /> Edit objective
+          </button>
           <button className="xp-live-btn" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={12} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
         </div>
       </div>
+
+      <SLOObjectiveModal
+        slo={editing ? view?.slo ?? null : null}
+        tenant={tenant}
+        partition={partition}
+        onClose={() => setEditing(false)}
+        onSaved={(updated: SLO) => {
+          setView((current) => (current ? { ...current, slo: updated } : current));
+          void load();
+        }}
+      />
 
       {error && <div className="dash-error">{error}</div>}
 

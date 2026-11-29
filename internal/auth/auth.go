@@ -137,8 +137,12 @@ func NewMiddleware(verifier authz.TokenVerifier, require bool, exemptPaths []str
 			exempt:  exempt,
 		}
 	}
+	authenticator := authz.NewAuthenticator(verifier, nil, false)
+	// Honour an existing browser session even when the OIDC login flow is not
+	// mounted (for example while the IdP is starting).
+	authenticator.SessionCookie = "doctor_session"
 	return &Middleware{
-		authenticator: authz.NewAuthenticator(verifier, nil, false),
+		authenticator: authenticator,
 		require:       require,
 		exempt:        exempt,
 	}

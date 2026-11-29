@@ -17,6 +17,7 @@ import { api } from "../api/client";
 import { useConfig } from "../context/ConfigContext";
 import { useTimeRange } from "../context/TimeRangeContext";
 import { copyText } from "../lib/clipboard";
+import { formatCacheHeaderBadge, type CacheBadge } from "../lib/cacheStats";
 import MetricLineChart from "../components/charts/MetricLineChart";
 import ChartExpandModal from "../components/charts/ChartExpandModal";
 import { formatDateTimeFull } from "../components/charts/TimeSeriesChart";
@@ -437,6 +438,7 @@ export default function MetricsPage() {
   const [rawJson, setRawJson] = useState("{}");
   const [statusKind, setStatusKind] = useState<StatusKind>("idle");
   const [statusMsg, setStatusMsg] = useState("Choose a quick start, a metric, or write a PromQL expression.");
+  const [cacheBadge, setCacheBadge] = useState<CacheBadge | null>(null);
   const [copiedQuery, setCopiedQuery] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [chartMode, setChartMode] = useState<ChartDisplayMode>("line");
@@ -656,12 +658,13 @@ export default function MetricsPage() {
 
       const seq = ++executeSeq.current;
       try {
-        const data =
+        const { data, cacheStatus, cacheTier } =
           nextMode === "range"
-            ? await api.queryPrometheusRange(params)
-            : await api.queryPrometheus(params);
+            ? await api.queryPrometheusRangeWithMeta(params)
+            : await api.queryPrometheusWithMeta(params);
         if (seq !== executeSeq.current) return;
         setResponse(data);
+        setCacheBadge(formatCacheHeaderBadge(cacheStatus, cacheTier));
         setRawJson(JSON.stringify(data, null, 2));
         const nextStats = resultStats(data);
         setStatusKind("ok");
@@ -671,6 +674,7 @@ export default function MetricsPage() {
       } catch (err) {
         if (seq !== executeSeq.current) return;
         setResponse(null);
+        setCacheBadge(null);
         const message = err instanceof Error ? err.message : "Query failed";
         setRawJson(JSON.stringify({ error: message }, null, 2));
         setStatusKind("error");
@@ -1166,8 +1170,21 @@ export default function MetricsPage() {
                 </div>
               )}
 
-              <div className={`mt-3 text-xs ${statusKind === "error" ? "text-rose-300" : statusKind === "ok" ? "text-emerald-300" : "text-gray-500"}`}>
-                {statusMsg}
+              <div className={`mt-3 flex flex-wrap items-center gap-2 text-xs ${statusKind === "error" ? "text-rose-300" : statusKind === "ok" ? "text-emerald-300" : "text-gray-500"}`}>
+                <span>{statusMsg}</span>
+                {cacheBadge && statusKind === "ok" && (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      cacheBadge.tone === "prefetch"
+                        ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                        : cacheBadge.tone === "cached"
+                          ? "border-sky-400/50 bg-sky-500/15 text-sky-300"
+                          : "border-slate-500/40 bg-slate-500/10 text-slate-300"
+                    }`}
+                  >
+                    {cacheBadge.label}
+                  </span>
+                )}
               </div>
             </form>
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, Plus, RefreshCw, Target, Trash2, Wand2 } from "lucide-react";
+import { ChevronRight, Pencil, Plus, RefreshCw, Target, Trash2, Wand2 } from "lucide-react";
 import { api } from "../api/client";
+import SLOObjectiveModal from "../components/slo/SLOObjectiveModal";
 import Tabs from "../components/ui/Tabs";
 import { useConfig } from "../context/ConfigContext";
 import { pickDefaultPartition } from "../lib/partitionAccess";
@@ -76,6 +77,7 @@ export default function SLOsPage() {
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<SLO | null>(null);
 
   const partitions = useMemo(
     () => config.accessible_partitions ?? [],
@@ -187,6 +189,17 @@ export default function SLOsPage() {
     [params]
   );
 
+  const objectiveSaved = useCallback(
+    (updated: SLO) => {
+      setSlos((current) =>
+        current.map((view) => (view.slo.id === updated.id ? { ...view, slo: updated } : view))
+      );
+      setNotice(`Updated ${updated.id} to a ${updated.objective.toFixed(2)}% objective.`);
+      load();
+    },
+    [load]
+  );
+
   const remove = useCallback(
     async (view: SLOView) => {
       try {
@@ -258,6 +271,7 @@ export default function SLOsPage() {
                   <SloRow
                     key={view.slo.id}
                     view={view}
+                    onEdit={() => setEditing(view.slo)}
                     onDelete={() => remove(view)}
                     onOpen={() =>
                       navigate(
@@ -363,16 +377,26 @@ export default function SLOsPage() {
           )}
         </section>
       )}
+
+      <SLOObjectiveModal
+        slo={editing}
+        tenant={tenant}
+        partition={partition}
+        onClose={() => setEditing(null)}
+        onSaved={objectiveSaved}
+      />
     </div>
   );
 }
 
 function SloRow({
   view,
+  onEdit,
   onDelete,
   onOpen,
 }: {
   view: SLOView;
+  onEdit: () => void;
   onDelete: () => void;
   onOpen: () => void;
 }) {
@@ -404,8 +428,20 @@ function SloRow({
       <span className={stateClass(status?.state)}>{status?.state || "pending"}</span>
       <span className="slo-table__actions">
         <button
+          className="slo-icon-btn slo-icon-btn--edit"
+          title="Edit objective"
+          aria-label={`Edit objective for ${view.slo.name}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onEdit();
+          }}
+        >
+          <Pencil size={13} />
+        </button>
+        <button
           className="slo-icon-btn"
           title="Delete SLO"
+          aria-label={`Delete ${view.slo.name}`}
           onClick={(event) => {
             event.stopPropagation();
             onDelete();

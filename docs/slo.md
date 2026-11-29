@@ -15,8 +15,9 @@ New SLOs default to:
 - fast burn: **1h / 14.4x / for 2m / 10m keep-firing / critical**
 - slow burn: **6h / 6x / for 15m / 30m keep-firing / warning**
 
-The burn-rate policy is stored per SLO and can be changed from the API, UI, or
-CLI.
+The objective, window, and burn-rate policy are stored per SLO. The objective
+and window can be changed at any time from the UI, API, or CLI, including on
+auto-created SLOs.
 
 ## What an SLO contains
 
@@ -122,6 +123,10 @@ Doctor’s sidebar has a **SLOs** tab (`/slos`).
 - List: name, target, current SLI, budget remaining, burn rates, state.
 - Quick define: component, SLI kind, optional probe/threshold, objective,
   window, notify receivers.
+- Edit objective: every SLO row has an edit action, and the detail page has an
+  **Edit objective** button. The editor changes the objective and evaluation
+  window for both user-defined and auto-created SLOs while preserving the SLI,
+  burn policy, labels, and discovery metadata.
 - Suggestions: candidates discovered from probes and RED metrics; “Use”
   pre-fills the quick-define form, “Dismiss” hides the suggestion.
 - Delete an SLO from the row action.

@@ -13,6 +13,7 @@ import SqlPage from "./pages/SqlPage";
 import FleetDashboard from "./pages/FleetDashboard";
 import RecordingRulesPage from "./pages/RecordingRulesPage";
 import QuotaPage from "./pages/QuotaPage";
+import CacheStatsPage from "./pages/CacheStatsPage";
 import AlertsPage from "./pages/AlertsPage";
 import SLOsPage from "./pages/SLOsPage";
 import SLODetailPage from "./pages/SLODetailPage";
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="/probes" element={<ProbesPage />} />
             <Route path="/rules" element={<RecordingRulesPage />} />
             <Route path="/quota" element={<QuotaPage />} />
+            <Route path="/cache" element={<CacheStatsPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/alerts/*" element={<AlertsPage />} />
             <Route path="/slos" element={<SLOsPage />} />

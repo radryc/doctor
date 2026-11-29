@@ -17,6 +17,8 @@ import type {
   RecordingRulesResponse,
   RecordingRulesStatus,
   QuotaDashboardResponse,
+  CacheStatsResponse,
+  PrometheusQueryWithMeta,
   UIUser,
   ProxyEndpointsResponse,
   ServiceDiscoveryResponse,
@@ -138,6 +140,14 @@ async function fetchJSONText<T>(
 }
 
 async function fetchJSON<T>(url: string, method = "GET"): Promise<T> {
+  const { data } = await fetchJSONWithHeaders<T>(url, method);
+  return data;
+}
+
+async function fetchJSONWithHeaders<T>(
+  url: string,
+  method = "GET"
+): Promise<{ data: T; headers: Headers }> {
   const res = await trackedFetch(url, {
     method,
     headers: { Accept: "application/json" },
@@ -151,7 +161,7 @@ async function fetchJSON<T>(url: string, method = "GET"): Promise<T> {
     throw new Error(
       (body as { error?: string }).error ?? `HTTP ${res.status}`
     );
-  return body as T;
+  return { data: body as T, headers: res.headers };
 }
 
 async function fetchMetricCatalog(url: string): Promise<MetricNameCatalog> {
@@ -264,6 +274,37 @@ export const api = {
 
   queryPrometheusRange: (params: URLSearchParams) =>
     fetchJSON<PrometheusQueryResponse>(`/api/v1/query_range?${params}`),
+
+  queryPrometheusWithMeta: async (
+    params: URLSearchParams
+  ): Promise<PrometheusQueryWithMeta> => {
+    const { data, headers } = await fetchJSONWithHeaders<PrometheusQueryResponse>(
+      `/api/v1/query?${params}`
+    );
+    return {
+      data,
+      cacheStatus: headers.get("x-strata-cache") ?? "",
+      cacheTier: headers.get("x-strata-cache-tier") ?? "",
+    };
+  },
+
+  queryPrometheusRangeWithMeta: async (
+    params: URLSearchParams
+  ): Promise<PrometheusQueryWithMeta> => {
+    const { data, headers } = await fetchJSONWithHeaders<PrometheusQueryResponse>(
+      `/api/v1/query_range?${params}`
+    );
+    return {
+      data,
+      cacheStatus: headers.get("x-strata-cache") ?? "",
+      cacheTier: headers.get("x-strata-cache-tier") ?? "",
+    };
+  },
+
+  getCacheStats: (tenant?: string) => {
+    const q = tenant ? `?tenant=${encodeURIComponent(tenant)}` : "";
+    return fetchJSON<CacheStatsResponse>(`/v1/cache/stats${q}`);
+  },
 
   getGuardianHealth: (params: URLSearchParams) =>
     fetchJSON<GuardianHealthResponse>(`/v1/guardian/health?${params}`),

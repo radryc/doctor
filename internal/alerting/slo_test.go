@@ -224,6 +224,56 @@ func TestSLOAPI(t *testing.T) {
 	}
 }
 
+func TestSLOAPIUpdateObjective(t *testing.T) {
+	ctx := context.Background()
+	files := NewMemoryStore()
+	alertStore := NewStore(files, "token", "/doctor/v1/alerts")
+	sloStore := NewSLOStore(files, "token", "/doctor/v1/slo")
+	service := &Service{Store: alertStore, DefaultTenant: "default", DeliveryEnabled: false}
+	sloService := &SLOService{Store: sloStore, Alerts: service, DefaultTenant: "default"}
+	api := &API{Store: alertStore, Service: service, SLOs: sloService, AllowAll: true}
+
+	// Auto-created SLOs must accept a custom objective without losing their
+	// discovery link, which is what keeps the reconciler from recreating them.
+	slo := SLO{
+		ID: "auto-1", Tenant: "default", Partition: "payments",
+		Name: "Payments availability", Service: "payments.app", Objective: 99,
+		SLI:       SLISpec{Kind: SLIKindProbeAvailability, Service: "payments.app"},
+		Discovery: &SLODiscovery{Source: SLOSourceAuto, Key: "probe:payments.app"},
+	}
+	if err := slo.EnsureDefaults(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sloStore.Put(ctx, slo); err != nil {
+		t.Fatal(err)
+	}
+
+	update := slo
+	update.Objective = 99.9
+	update.Window = Duration(7 * 24 * time.Hour)
+	body, _ := json.Marshal(update)
+	req := httptest.NewRequest(http.MethodPut, "/v1/slos/auto-1?tenant=default&partition=payments", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	api.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT status = %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	got, err := sloStore.Get(ctx, "default", "payments", "auto-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Objective != 99.9 {
+		t.Fatalf("objective = %v, want 99.9", got.Objective)
+	}
+	if got.Window != Duration(7*24*time.Hour) {
+		t.Fatalf("window = %s", time.Duration(got.Window))
+	}
+	if got.Discovery == nil || got.Discovery.Source != SLOSourceAuto || got.Discovery.Key != "probe:payments.app" {
+		t.Fatalf("discovery = %#v", got.Discovery)
+	}
+}
+
 type sloSuggestionQuerier struct{}
 
 func (sloSuggestionQuerier) PromInstant(_ context.Context, query string, _ time.Time) (map[string]any, bool, error) {

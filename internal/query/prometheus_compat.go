@@ -1375,6 +1375,11 @@ func (s *Service) handlePrometheusQuery(w http.ResponseWriter, r *http.Request) 
 	tenant := s.tenantFromRequest(r)
 	partition := partitionFromRequest(r)
 
+	lookup := s.prepareMetricCacheLookup(r, tenant, "/api/v1/query", queryString, evaluationTime, time.Time{}, 0)
+	if lookup.tryServe(w, r, s) {
+		return
+	}
+
 	var localData map[string]any
 	if mode != awsQueryOnly {
 		data, execErr, parseErr := s.execPrometheusInstant(r.Context(), tenant, partition, queryString, evaluationTime)
@@ -1411,7 +1416,10 @@ func (s *Service) handlePrometheusQuery(w http.ResponseWriter, r *http.Request) 
 	if !s.enforceSeriesLimit(w, r, data) {
 		return
 	}
-	writePrometheusSuccess(w, data)
+	lookup.storeAndWrite(w, r, http.StatusOK, countResultSeries(data), map[string]any{
+		"status": "success",
+		"data":   data,
+	})
 }
 
 func (s *Service) handlePrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
@@ -1467,6 +1475,11 @@ func (s *Service) handlePrometheusQueryRange(w http.ResponseWriter, r *http.Requ
 	tenant := s.tenantFromRequest(r)
 	partition := partitionFromRequest(r)
 
+	lookup := s.prepareMetricCacheLookup(r, tenant, "/api/v1/query_range", queryString, start, end, int64(step.Seconds()))
+	if lookup.tryServe(w, r, s) {
+		return
+	}
+
 	var localData map[string]any
 	if mode != awsQueryOnly {
 		data, execErr, parseErr := s.execPrometheusRange(r.Context(), tenant, partition, queryString, start, end, step)
@@ -1501,7 +1514,10 @@ func (s *Service) handlePrometheusQueryRange(w http.ResponseWriter, r *http.Requ
 	if !s.enforceSeriesLimit(w, r, data) {
 		return
 	}
-	writePrometheusSuccess(w, data)
+	lookup.storeAndWrite(w, r, http.StatusOK, countResultSeries(data), map[string]any{
+		"status": "success",
+		"data":   data,
+	})
 }
 
 func (s *Service) handlePrometheusLabels(w http.ResponseWriter, r *http.Request) {

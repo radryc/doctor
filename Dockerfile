@@ -17,6 +17,7 @@ WORKDIR /src
 
 COPY go.mod go.sum ./
 COPY --from=monofs go.mod /monofs/go.mod
+COPY --from=prefetcher go.mod /prefetcher/go.mod
 RUN go mod download
 
 # v1.0.1 fixes otelc pinning the pre-rename module path (see monofs/Dockerfile).
@@ -25,6 +26,7 @@ RUN GOBIN=/usr/local/bin go install go.opentelemetry.io/otelc/tool/cmd/otelc@${O
 
 COPY . .
 COPY --from=monofs . /monofs
+COPY --from=prefetcher . /prefetcher
 COPY --from=frontend /internal/query/ui/dist ./internal/query/ui/dist
 # Keep -trimpath in GOFLAGS so otelc's nested instrumented builds use the
 # same flag set as the top-level build; passing -trimpath only on the command

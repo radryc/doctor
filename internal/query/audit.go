@@ -47,6 +47,44 @@ type auditEventsResponse struct {
 }
 
 type requestIDKey struct{}
+type queryAuditTelemetryKey struct{}
+
+// queryAuditTelemetry carries normalized metric-query metadata from the HTTP
+// handler back to the audit middleware so audit.events / LogEngine logs record
+// query templates, latency, and cache outcomes.
+type queryAuditTelemetry struct {
+	QueryTemplate string
+	TemplateHash  string
+	Endpoint      string
+	WindowSec     int64
+	StepSec       int64
+	CacheStatus   string
+	CacheTier     string
+	DashboardID   string
+	ScopeHash     string
+}
+
+func withQueryAuditTelemetry(r *http.Request) *http.Request {
+	if r == nil {
+		return nil
+	}
+	if _, ok := r.Context().Value(queryAuditTelemetryKey{}).(*queryAuditTelemetry); ok {
+		return r
+	}
+	tel := &queryAuditTelemetry{
+		DashboardID: strings.TrimSpace(r.Header.Get("X-Strata-Dashboard-ID")),
+	}
+	return r.WithContext(context.WithValue(r.Context(), queryAuditTelemetryKey{}, tel))
+}
+
+func recordQueryAuditTelemetry(r *http.Request, update func(*queryAuditTelemetry)) {
+	if r == nil || update == nil {
+		return
+	}
+	if tel, ok := r.Context().Value(queryAuditTelemetryKey{}).(*queryAuditTelemetry); ok && tel != nil {
+		update(tel)
+	}
+}
 
 // handleAuditStatus reports aggregate audit-pipeline health without exposing
 // event content. It returns 503 when the store is unreachable, events are more
@@ -126,6 +164,8 @@ func withAuditLogging(next http.Handler) http.Handler {
 
 func withAuditLoggingTo(next http.Handler, logPath string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		r = withQueryAuditTelemetry(r)
 		recorder := &statusRecorder{ResponseWriter: w}
 		next.ServeHTTP(recorder, r)
 		if r.Method == http.MethodHead || r.Method == http.MethodOptions {
@@ -144,6 +184,7 @@ func withAuditLoggingTo(next http.Handler, logPath string) http.Handler {
 		if profile == "" {
 			profile = strings.TrimSpace(r.URL.Query().Get(sharedDisplayQuery))
 		}
+		durationMs := time.Since(start).Milliseconds()
 		event := map[string]any{
 			"time":      time.Now().UTC().Format(time.RFC3339Nano),
 			"requestId": requestIDFromContext(r),
@@ -156,6 +197,39 @@ func withAuditLoggingTo(next http.Handler, logPath string) http.Handler {
 			"tenant":    strings.TrimSpace(r.URL.Query().Get("tenant")),
 			"remote":    r.RemoteAddr,
 			"detail":    "displayProfile=" + profile,
+		}
+		if tel, ok := r.Context().Value(queryAuditTelemetryKey{}).(*queryAuditTelemetry); ok && tel != nil && tel.TemplateHash != "" {
+			event["durationMs"] = durationMs
+			event["queryTemplate"] = tel.QueryTemplate
+			event["templateHash"] = tel.TemplateHash
+			event["windowSec"] = tel.WindowSec
+			event["stepSec"] = tel.StepSec
+			event["cacheStatus"] = tel.CacheStatus
+			event["cacheTier"] = tel.CacheTier
+			event["scopeHash"] = tel.ScopeHash
+			event["resource"] = tel.QueryTemplate
+			event["resourceHash"] = tel.TemplateHash
+			if tel.DashboardID != "" {
+				event["dashboardId"] = tel.DashboardID
+			}
+			detailMap := map[string]any{
+				"displayProfile": profile,
+				"query_template": tel.QueryTemplate,
+				"template_hash":  tel.TemplateHash,
+				"endpoint":       tel.Endpoint,
+				"window_sec":     tel.WindowSec,
+				"step_sec":       tel.StepSec,
+				"duration_ms":    durationMs,
+				"cache_status":   tel.CacheStatus,
+				"cache_tier":     tel.CacheTier,
+				"scope_hash":     tel.ScopeHash,
+			}
+			if tel.DashboardID != "" {
+				detailMap["dashboard_id"] = tel.DashboardID
+			}
+			if encoded, err := json.Marshal(detailMap); err == nil {
+				event["detail"] = string(encoded)
+			}
 		}
 		if isAuditRead {
 			event["action"] = "audit_read"

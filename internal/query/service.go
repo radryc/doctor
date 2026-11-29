@@ -91,6 +91,21 @@ type Service struct {
 	metricsCacheOnce sync.Once
 	metricsCache     *resultCache
 
+	evalMetricCacheOnce sync.Once
+	evalMetricCache     *l1MetricCache
+
+	evalMetricL2Once sync.Once
+	evalMetricL2     *valkeyL2Cache
+
+	prefetchStoreOnce sync.Once
+	prefetchStore     PrefetchStore
+
+	driftWatcherOnce sync.Once
+	driftWatcher     *DriftWatcher
+
+	prefetchExecOnce sync.Once
+	prefetchExec     *PrefetchExecutor
+
 	// queryFlight coalesces identical in-flight PromQL queries so a burst of
 	// clients asking the same question does not multiply backend fan-out.
 	queryFlight queryFlightGroup
@@ -922,6 +937,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/v1/quota", s.handleQuota)
 	mux.HandleFunc("/v1/audit/events", s.handleAuditEvents)
 	mux.HandleFunc("/v1/audit/status", s.handleAuditStatus)
+	mux.HandleFunc("/v1/cache/stats", s.handleCacheStats)
+	mux.HandleFunc("/v1/prefetch/candidates", s.handlePrefetchCandidates)
 	mux.HandleFunc("/v1/display-profiles", s.handleDisplayProfiles)
 	mux.HandleFunc("/v1/display-profiles/effective", s.handleDisplayEffective)
 	mux.HandleFunc("/", s.handleUI)
@@ -1414,6 +1431,10 @@ func (s *Service) handleMetricRange(w http.ResponseWriter, r *http.Request) {
 	if to.IsZero() {
 		to = time.Now().UTC()
 	}
+	lookup := s.prepareMetricCacheLookup(r, tenant, "/v1/metrics/range", metricName, from, to, 0)
+	if lookup.tryServe(w, r, s) {
+		return
+	}
 	points := make([]segment.MetricPointRecord, 0, 1024)
 	scanned := 0
 	err := s.logEngine.StreamMetrics(r.Context(), tenant, segment.MetricQuery{MetricName: metricName}, from, to, func(point segment.MetricPointRecord) error {
@@ -1433,7 +1454,7 @@ func (s *Service) handleMetricRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sort.Slice(points, func(i, j int) bool { return points[i].Timestamp.Before(points[j].Timestamp) })
-	writeJSON(w, http.StatusOK, map[string]any{
+	lookup.storeAndWrite(w, r, http.StatusOK, len(points), map[string]any{
 		"metric": metricName,
 		"points": points,
 	})

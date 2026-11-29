@@ -32,6 +32,10 @@ jobs:
         with:
           repository: radryc/cfg
           path: cfg
+      - uses: actions/checkout@v7
+        with:
+          repository: radryc/prefetcher
+          path: prefetcher
       - uses: actions/setup-go@v7
         with:
           go-version-file: doctor/go.mod

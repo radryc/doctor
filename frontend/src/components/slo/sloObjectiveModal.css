@@ -1,0 +1,99 @@
+.slo-edit-modal {
+  width: min(440px, 96vw);
+}
+
+.slo-edit-modal__subject {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.85rem;
+}
+
+.slo-edit-modal__subject strong {
+  font-size: 0.92rem;
+}
+
+.slo-edit-modal__subject small {
+  color: var(--ui-faint);
+  font-size: 0.72rem;
+}
+
+.slo-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.slo-edit-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.slo-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--ui-muted);
+}
+
+.slo-edit-form input {
+  background: var(--ui-input);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  color: var(--ui-text);
+  padding: 0.45rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.slo-edit-form input:focus {
+  outline: none;
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-overlay);
+}
+
+.slo-edit-form__error {
+  color: var(--ui-red);
+  font-size: 0.75rem;
+}
+
+.slo-edit-form__hint {
+  margin: 0;
+  color: var(--ui-faint);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.slo-edit-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.slo-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 6px;
+  border: 1px solid var(--ui-border);
+  background: transparent;
+  color: var(--ui-text);
+  padding: 0.45rem 0.7rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.slo-edit-btn--primary {
+  border-color: transparent;
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+  font-weight: 600;
+}
+
+.slo-edit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

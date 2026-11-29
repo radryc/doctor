@@ -726,3 +726,72 @@ export interface QuotaDashboardResponse {
   truncated?: boolean;
   generated_at: string;
 }
+
+export interface CacheWindowStats {
+  overallHitRate: number;
+  prefetchPrecision: number;
+  savedLatencyMs: number;
+  wastedLatencyMs: number;
+  hitsNormal: number;
+  hitsPrefetch: number;
+  misses: number;
+  expiredUnused: number;
+}
+
+export interface CacheTierStats {
+  enabled: boolean;
+  backend?: string;
+  connected?: boolean;
+  latencyMs?: number;
+  entries: number;
+  usedBytes: number;
+  maxBytes: number;
+  evictions: number;
+}
+
+export interface BrainPerfStats {
+  issued: number;
+  hits: number;
+  precision: number;
+}
+
+export interface TopPrefetchedTemplate {
+  templateHash: string;
+  queryTemplate: string;
+  brain: string;
+  hitsPrefetch: number;
+  avgDurationMs: number;
+  savedMs: number;
+}
+
+export interface DriftEvent {
+  timestamp: string;
+  tenant: string;
+  fromState: string;
+  toState: string;
+  reason: string;
+  hitRate: number;
+  modelRevision?: string;
+}
+
+export interface CacheStatsResponse {
+  mode: string;
+  llmMode: string;
+  store: string;
+  driftState: string;
+  modelRevision: string;
+  halfLifeDays: number;
+  activeBudget: number;
+  driftEvents: DriftEvent[];
+  tenant?: string;
+  window15m: CacheWindowStats;
+  tiers: Record<string, CacheTierStats>;
+  brains: Record<string, BrainPerfStats>;
+  topTemplates: TopPrefetchedTemplate[];
+}
+
+export interface PrometheusQueryWithMeta {
+  data: PrometheusQueryResponse;
+  cacheStatus: string;
+  cacheTier: string;
+}
