@@ -2,12 +2,16 @@ module github.com/radryc/doctor
 
 go 1.26.11
 
-replace github.com/radryc/monofs => ../monofs
+replace (
+	github.com/radryc/monofs => ../monofs
+	github.com/radryc/prefetcher => ../prefetcher
+)
 
 require (
 	github.com/prometheus/client_golang v1.23.2
 	github.com/prometheus/prometheus v0.311.3
 	github.com/radryc/monofs v0.0.0-00010101000000-000000000000
+	github.com/radryc/prefetcher v0.0.0-00010101000000-000000000000
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.65.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.67.0
 	go.opentelemetry.io/contrib/propagators/aws v1.42.0

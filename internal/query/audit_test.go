@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/radryc/doctor/internal/access"
+	"github.com/radryc/doctor/internal/segment"
 	"github.com/radryc/monofs/pkg/authz"
 	"github.com/radryc/monofs/pkg/authz/policy"
 )
@@ -362,5 +363,107 @@ func TestHandleAuditEventsAuthorizationAndSuperAudit(t *testing.T) {
 	}
 	if !strings.Contains(lines, `"path":"/v1/audit/events"`) {
 		t.Fatalf("missing path=/v1/audit/events in:\n%s", lines)
+	}
+}
+
+func TestAuditLogsEnrichedMetricQueryTelemetry(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit-enriched.log")
+	t.Setenv("DOCTOR_AUDIT_LOG", path)
+	t.Setenv("DOCTOR_AUDIT_ENABLED", "true")
+
+	now := time.Now().UTC().Truncate(time.Minute)
+	backend := &fakeLogEngineBackend{
+		metrics: []segment.MetricPointRecord{
+			{
+				Tenant:     "payments",
+				Service:    "checkout",
+				MetricName: "http_requests_total",
+				HasValue:   true,
+				Value:      42,
+				Timestamp:  now.Add(-2 * time.Minute),
+				Attributes: map[string]string{"service": "checkout"},
+			},
+		},
+	}
+	svc := &Service{defaultTenant: "default", logEngine: backend}
+	handler := svc.Handler()
+
+	// 1. /api/v1/query_range miss then hit
+	rangeURL := "/api/v1/query_range?tenant=payments&query=http_requests_total%7Bservice%3D%22checkout%22%7D&start=" +
+		now.Add(-15*time.Minute).Format(time.RFC3339) + "&end=" + now.Format(time.RFC3339) + "&step=60"
+	req1 := httptest.NewRequest(http.MethodGet, rangeURL, nil)
+	req1.Header.Set("X-Request-ID", "metric-miss")
+	req1.Header.Set("X-Strata-Dashboard-ID", "dash-checkout")
+	rec1 := httptest.NewRecorder()
+	handler.ServeHTTP(rec1, req1)
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("query_range miss status = %d: %s", rec1.Code, rec1.Body.String())
+	}
+
+	req2 := httptest.NewRequest(http.MethodGet, rangeURL, nil)
+	req2.Header.Set("X-Request-ID", "metric-hit")
+	req2.Header.Set("X-Strata-Dashboard-ID", "dash-checkout")
+	rec2 := httptest.NewRecorder()
+	handler.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("query_range hit status = %d: %s", rec2.Code, rec2.Body.String())
+	}
+
+	// 2. /v1/metrics/range
+	legacyReq := httptest.NewRequest(http.MethodGet, "/v1/metrics/range?tenant=payments&metric=http_requests_total&from="+now.Add(-15*time.Minute).Format(time.RFC3339)+"&to="+now.Format(time.RFC3339), nil)
+	legacyReq.Header.Set("X-Request-ID", "legacy-metric")
+	legacyRec := httptest.NewRecorder()
+	handler.ServeHTTP(legacyRec, legacyReq)
+	if legacyRec.Code != http.StatusOK {
+		t.Fatalf("metrics/range status = %d: %s", legacyRec.Code, legacyRec.Body.String())
+	}
+
+	// 3. Non-metric request keeps backward-compatible detail string
+	dashReq := httptest.NewRequest(http.MethodPost, "/v1/dashboards/import", strings.NewReader(`{}`))
+	dashReq.Header.Set("X-Request-ID", "non-metric-post")
+	dashReq.Header.Set(sharedDisplayHeader, "ops")
+	handler.ServeHTTP(httptest.NewRecorder(), dashReq)
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read audit log: %v", err)
+	}
+	byID := map[string]map[string]any{}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var ev map[string]any
+		if err := json.Unmarshal([]byte(line), &ev); err != nil {
+			t.Fatalf("decode audit line %q: %v", line, err)
+		}
+		if id, _ := ev["requestId"].(string); id != "" {
+			byID[id] = ev
+		}
+	}
+
+	missEv := byID["metric-miss"]
+	if missEv["cacheStatus"] != "miss" || missEv["cacheTier"] != "none" || missEv["dashboardId"] != "dash-checkout" {
+		t.Fatalf("unexpected miss audit telemetry: %+v", missEv)
+	}
+	if missEv["templateHash"] == "" || missEv["queryTemplate"] == "" {
+		t.Fatalf("missing templateHash/queryTemplate in %+v", missEv)
+	}
+	var detailObj map[string]any
+	if err := json.Unmarshal([]byte(missEv["detail"].(string)), &detailObj); err != nil {
+		t.Fatalf("expected JSON detail on enriched metric audit, got %v: %v", missEv["detail"], err)
+	}
+	if detailObj["window_sec"] != float64(900) || detailObj["step_sec"] != float64(60) {
+		t.Fatalf("unexpected detail window/step: %+v", detailObj)
+	}
+
+	hitEv := byID["metric-hit"]
+	if hitEv["cacheStatus"] != "hit_normal" || hitEv["cacheTier"] != "l1" {
+		t.Fatalf("unexpected hit audit telemetry: %+v", hitEv)
+	}
+
+	if _, ok := byID["legacy-metric"]["templateHash"]; !ok {
+		t.Fatalf("expected templateHash on /v1/metrics/range audit event: %+v", byID["legacy-metric"])
+	}
+
+	if got := byID["non-metric-post"]["detail"]; got != "displayProfile=ops" {
+		t.Fatalf("non-metric detail = %v, want displayProfile=ops", got)
 	}
 }

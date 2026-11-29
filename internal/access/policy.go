@@ -130,6 +130,22 @@ func (g *PolicyGate) IsAdmin(id authz.Identity) bool {
 	return p != nil && p.IsAdmin(id)
 }
 
+// Role returns the highest role (viewer/ingester/maintainer/admin) the caller
+// holds on the partition, or "" when none. Unlike IsAdmin this is
+// partition-scoped: an admin grant that lists partitions without "*" (such as
+// the local bootstrap admin) still confers write capability on those
+// partitions.
+func (g *PolicyGate) Role(id authz.Identity, partition string) authz.Role {
+	if g == nil || id.IsAnonymous() || strings.TrimSpace(partition) == "" {
+		return ""
+	}
+	p := g.policy()
+	if p == nil {
+		return ""
+	}
+	return p.Role(id, partition)
+}
+
 // CanReadAudit reports whether the caller may read audit events. When policy
 // enforcement is inactive (nil gate or observe mode), access is allowed. Under
 // enforcement, only global admins (including break-glass) or callers holding

@@ -22,6 +22,7 @@ The current docs are derived from the source and updated with the code:
 - [Incidents and postmortems](docs/incidents.md)
 - [Receiver plugins](docs/receiver-plugins.md)
 - [Sentinel receiver spec](docs/sentinel-receiver-spec.md)
+- [SLOs and burn-rate alerts](docs/slo.md)
 - [Partition quotas](docs/partition-quotas.md)
 - [SQL console syntax](docs/sql-console-syntax.md)
 - [Security architecture](docs/security-architecture.md)
@@ -33,7 +34,8 @@ The current docs are derived from the source and updated with the code:
 | `doctor-ingest` | OTLP gRPC/HTTP receiver, privacy filter, MonoFS writer |
 | `doctor-query` | Prometheus/Loki/Tempo/native APIs, UI, proxy, federation query plane |
 | `doctor-rules` | Recording-rule scheduler/evaluator |
-| `doctor-sentinel` | Alert evaluation, routing, delivery, and incident/postmortem service |
+| `doctor-sentinel` | Alert evaluation, SLO evaluation, routing, delivery, and incident/postmortem service |
+| `doctor-slo` | CLI for defining, listing, and inspecting SLOs |
 | `doctor-federation-controller` | Builds AWS federation catalogs from Guardian |
 | `doctor-federation-build` | Offline catalog build CLI |
 | `doctor-federation-publish` | Publish a catalog snapshot |

@@ -100,6 +100,11 @@ first match:
 
 Steps 1-3 win outright. The route `continue` flag only affects step 4.
 
+When a partition has no routing document, Sentinel supplies a built-in `fcb`
+receiver and sets `defaultReceiver` to it (configurable with
+`DOCTOR_SENTINEL_DEFAULT_RECEIVER`; empty disables it). That fallback is only
+installed when the FCB backend is enabled.
+
 ---
 
 ## 3. Webhook wire contract

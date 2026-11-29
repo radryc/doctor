@@ -38,6 +38,7 @@ rules can pin a profile. Profile discovery and audit-pipeline health are exposed
 | [logical-flows/rules-dashboards.md](logical-flows/rules-dashboards.md) | platform/SRE | recording rules, dashboards, CAS storage |
 | [logical-flows/ui.md](logical-flows/ui.md) | frontend/SRE | page routes, data dependencies, refresh/correlation behavior |
 | [alerts.md](alerts.md) | SRE/operators | Sentinel alert sources, rules, silences, routing, and delivery |
+| [slo.md](slo.md) | SRE/operators | SLO model, auto-discovery, burn-rate alerts, API, CLI, and UI |
 | [incidents.md](incidents.md) | SRE/responders | alert sets, incident lifecycle, partition policy, agent-assisted postmortems, plugins |
 | [receiver-plugins.md](receiver-plugins.md) | platform/extension authors | receiver interface, registry, webhook and Android extension guide |
 | [sentinel-receiver-spec.md](sentinel-receiver-spec.md) | integration authors | HTTP webhook and receiver wire contract |
@@ -53,7 +54,8 @@ cmd/                         service entrypoints
   doctor-ingest/             OTLP receiver + writer
   doctor-query/              query HTTP API + embedded UI + proxy/federation wiring
   doctor-rules/              recording-rule evaluator
-  doctor-sentinel/           alert evaluation, routing, delivery, and incidents
+  doctor-sentinel/           alert evaluation, routing, delivery, incidents, and SLOs
+  doctor-slo/                CLI for defining and inspecting SLOs
   doctor-loadgen/            OTLP/query load-generation CLI
   doctor-federation-build/   offline catalog build CLI
   doctor-federation-controller/ periodic Guardian-to-catalog controller
@@ -92,7 +94,7 @@ scripts/                     curl-based contract/correlation verification
 # Go tests. The go.mod replaces github.com/radryc/monofs with ../monofs.
 go test ./...
 
-# Build one service (SERVICE=doctor-ingest|doctor-query|doctor-rules|doctor-sentinel)
+# Build one service (SERVICE=doctor-ingest|doctor-query|doctor-rules|doctor-sentinel|doctor-slo)
 make build SERVICE=doctor-query
 
 # Build the frontend into internal/query/ui/dist, then the container images.

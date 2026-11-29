@@ -23,6 +23,13 @@ type Querier interface {
 	PromInstant(ctx context.Context, query string, at time.Time) (data map[string]any, partial bool, err error)
 }
 
+// RangeQuerier is implemented by query backends that can evaluate PromQL over
+// a range. The SLO detail charts use it; instant-only queriers (tests, older
+// backends) remain valid.
+type RangeQuerier interface {
+	PromRange(ctx context.Context, query string, start, end time.Time, step time.Duration) (data map[string]any, partial bool, err error)
+}
+
 // Duration unmarshals from Go duration strings or numeric seconds.
 type Duration time.Duration
 
@@ -492,6 +499,13 @@ func (s *Service) resolveRuleAlerts(ctx context.Context, group RuleGroup, rule A
 func prometheusResultSlice(data map[string]any) []any {
 	if data == nil {
 		return nil
+	}
+	// ruler.HTTPQuerier returns the unwrapped "data" object, but several
+	// callers and tests hand in the full Prometheus envelope. Accept both;
+	// before this, real queries always looked empty and SLO auto-discovery
+	// never produced a suggestion.
+	if result, ok := data["result"].([]any); ok {
+		return result
 	}
 	inner, _ := data["data"].(map[string]any)
 	result, _ := inner["result"].([]any)

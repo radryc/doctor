@@ -224,3 +224,26 @@ func TestPagerDutyDeliveryTriggerAndResolve(t *testing.T) {
 		t.Fatalf("resolve payload = %#v", payloads[1])
 	}
 }
+
+func TestBuiltInFCBDefaultReceiverRoutesAlerts(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")
+	store.DefaultReceiver = DefaultFCBReceiverName
+	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
+	service := &Service{Store: store, DefaultTenant: "default", DeliveryEnabled: true}
+	service.Now = func() time.Time { return now }
+
+	if _, err := service.IngestGuardian(ctx, "default", GuardianAlert{
+		Event: GuardianPartitionAttentionAlert, Partition: "payments", Status: "firing",
+		Severity: "warning", Summary: "partition needs attention", FiredAt: now,
+	}, ""); err != nil {
+		t.Fatal(err)
+	}
+	outbox, err := store.ListOutbox(ctx, "default", "payments")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outbox) != 1 || outbox[0].Channel != DefaultFCBReceiverName {
+		t.Fatalf("outbox = %+v, want one notification for %q", outbox, DefaultFCBReceiverName)
+	}
+}

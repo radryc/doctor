@@ -175,6 +175,13 @@ func (s *Service) enforceSeriesLimit(w http.ResponseWriter, r *http.Request, dat
 	if s == nil || s.quotaProvider == nil {
 		return true
 	}
+	return s.enforceSeriesLimitCount(w, r, countResultSeries(data))
+}
+
+func (s *Service) enforceSeriesLimitCount(w http.ResponseWriter, r *http.Request, count int) bool {
+	if s == nil || s.quotaProvider == nil {
+		return true
+	}
 	identity, _ := authz.IdentityFromContext(r.Context())
 	partitions := quota.PartitionsFromRequest(r)
 	limit := s.quotaProvider.QueryLimits(identity, partitions).MaxSeries
@@ -200,7 +207,6 @@ func (s *Service) enforceSeriesLimit(w http.ResponseWriter, r *http.Request, dat
 	if !enforce {
 		return true
 	}
-	count := countResultSeries(data)
 	if count <= int(limit) {
 		return true
 	}

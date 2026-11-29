@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"testing"
 	"time"
 )
@@ -244,5 +245,41 @@ func TestLoadIngestDebugDisabledByDefault(t *testing.T) {
 	}
 	if !cfg.DebugEnabled {
 		t.Fatal("DebugEnabled = false, want true when DOCTOR_DEBUG_ENABLED=true")
+	}
+}
+
+func TestLoadSentinelDefaultReceiverDefaultsToFCB(t *testing.T) {
+	key := "DOCTOR_SENTINEL_DEFAULT_RECEIVER"
+	old, had := os.LookupEnv(key)
+	t.Cleanup(func() {
+		if had {
+			_ = os.Setenv(key, old)
+			return
+		}
+		_ = os.Unsetenv(key)
+	})
+	if err := os.Unsetenv(key); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := LoadSentinel("doctor-sentinel")
+	if cfg.DefaultReceiver != "fcb" {
+		t.Fatalf("DefaultReceiver = %q, want fcb", cfg.DefaultReceiver)
+	}
+}
+
+func TestLoadSentinelDefaultReceiverCanBeOverridden(t *testing.T) {
+	t.Setenv("DOCTOR_SENTINEL_DEFAULT_RECEIVER", "mobile")
+	cfg := LoadSentinel("doctor-sentinel")
+	if cfg.DefaultReceiver != "mobile" {
+		t.Fatalf("DefaultReceiver = %q, want mobile", cfg.DefaultReceiver)
+	}
+}
+
+func TestLoadSentinelDefaultReceiverEmptyDisables(t *testing.T) {
+	t.Setenv("DOCTOR_SENTINEL_DEFAULT_RECEIVER", "")
+	cfg := LoadSentinel("doctor-sentinel")
+	if cfg.DefaultReceiver != "" {
+		t.Fatalf("DefaultReceiver = %q, want empty to disable the built-in fallback", cfg.DefaultReceiver)
 	}
 }

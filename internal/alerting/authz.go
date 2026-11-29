@@ -28,6 +28,8 @@ const (
 	CapSubspaceRead           Capability = "alerts.subspace.read"
 	CapSubspaceWrite          Capability = "alerts.subspace.write"
 	CapSubspaceSilence        Capability = "alerts.subspace.silence"
+	CapSLORead                Capability = "slos.read"
+	CapSLOWrite               Capability = "slos.write"
 )
 
 // Identity is the authenticated caller. doctor-query forwards these values
@@ -181,18 +183,18 @@ func (i Identity) Can(capability Capability, tenant, partition string) bool {
 	}
 	if i.hasGroup("sentinel-responder", "sentinel-responders", "sentinel-oncall", "sentinel-on-call") {
 		switch capability {
-		case CapAlertsRead, CapAlertsAck, CapAlertsSilence, CapRulesRead, CapSourcesRead, CapReceiversRead, CapDeliveryRead, CapSubspaceRead:
+		case CapAlertsRead, CapAlertsAck, CapAlertsSilence, CapRulesRead, CapSourcesRead, CapReceiversRead, CapDeliveryRead, CapSubspaceRead, CapSLORead:
 			return true
 		}
 	}
 	if i.hasGroup("sentinel-rule-editor", "sentinel-rule-editors", "sentinel-engineer", "sentinel-engineers") {
 		switch capability {
-		case CapAlertsRead, CapRulesRead, CapRulesWrite, CapSourcesRead, CapReceiversRead, CapDeliveryRead, CapSubspaceRead:
+		case CapAlertsRead, CapRulesRead, CapRulesWrite, CapSourcesRead, CapReceiversRead, CapDeliveryRead, CapSubspaceRead, CapSLORead, CapSLOWrite:
 			return true
 		}
 	}
 	switch capability {
-	case CapAlertsRead, CapRulesRead, CapSourcesRead, CapReceiversRead, CapDeliveryRead, CapSubspaceRead:
+	case CapAlertsRead, CapRulesRead, CapSourcesRead, CapReceiversRead, CapDeliveryRead, CapSubspaceRead, CapSLORead:
 		return i.canSeePartition(partition)
 	default:
 		return false
@@ -206,6 +208,7 @@ func (i Identity) Capabilities(tenant, partition string) []Capability {
 		CapRulesRead, CapRulesWrite, CapSourcesRead, CapSourcesWrite,
 		CapReceiversRead, CapReceiversWrite, CapDeliveryRead, CapDeliveryRetry,
 		CapSubspaceRead, CapSubspaceWrite, CapSubspaceSilence,
+		CapSLORead, CapSLOWrite,
 	}
 	out := make([]Capability, 0, len(all))
 	for _, capability := range all {

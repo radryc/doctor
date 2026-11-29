@@ -29,6 +29,8 @@ type API struct {
 	// AckIncident applies an acked/nacked page to an incident. Nil disables
 	// incident callbacks; alerts still work.
 	AckIncident IncidentAckFunc
+	// SLOs serves the SLO API. Nil disables the /v1/slos endpoints.
+	SLOs *SLOService
 }
 
 // Handler builds the Sentinel HTTP handler.
@@ -38,6 +40,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/ready", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("/v1/alerts", a.handleAlerts)
 	mux.HandleFunc("/v1/alerts/", a.handleAlertRoute)
+	mux.HandleFunc("/v1/slos", a.handleSLOs)
+	mux.HandleFunc("/v1/slos/", a.handleSLORoute)
 	// Alertmanager v2 compatibility for the Grafana Alertmanager data source.
 	mux.HandleFunc("/api/v2/status", a.handleAlertmanagerStatus)
 	mux.HandleFunc("/api/v2/alerts", a.handleAlertmanagerAlerts)
