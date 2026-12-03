@@ -80,6 +80,31 @@ type MetricPointRecord struct {
 	Raw                json.RawMessage   `json:"raw,omitempty"`
 }
 
+// ServiceDiscoveryRecord is one service returned by the manifest-backed
+// service-discovery index. It carries presence, partitions, signals, and the
+// first/last time the service was observed.
+type ServiceDiscoveryRecord struct {
+	Service         string
+	Partitions      []string
+	Signals         []string
+	AssetType       string
+	IdentityKind    string
+	LogCount        int
+	ErrorCount      int
+	TraceCount      int
+	TraceErrorCount int
+	MetricSeries    int
+	FirstSeen       time.Time
+	LastSeen        time.Time
+}
+
+// ServiceDiscoverySnapshot is the service catalog plus the manifest
+// completeness flag. Partial means some chunks used an older discovery schema.
+type ServiceDiscoverySnapshot struct {
+	Services []ServiceDiscoveryRecord
+	Partial  bool
+}
+
 // MetricSeriesMeta describes one distinct metric series: its identity and the
 // first/last sample times. It is served from the storage chunk series index so
 // presence aggregations (count by __name__) and series discovery never scan

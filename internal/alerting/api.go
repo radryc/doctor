@@ -711,6 +711,10 @@ func (a *API) handleDelivery(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) handleRules(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
 	tenant, partition := tenantPartition(r)
 	identity := a.identity(r)
 	if !identity.Can(CapRulesRead, tenant, partition) {

@@ -188,3 +188,54 @@ func TestRouterDiscoveryAppliesPartition(t *testing.T) {
 		t.Fatalf("selectors = %#v, want partition matcher", queries)
 	}
 }
+
+func TestRouterDiscoveryAppliesPartitionWithoutSelector(t *testing.T) {
+	local := &discoveryUpstream{name: "monofs", values: map[string][]string{"__name__": []string{"up"}}}
+	router := newDiscoveryRouter(t, discoveryBackend{localBackend("monofs"), local})
+
+	if _, _, err := router.MetricsLabelValues(context.Background(), "t", "__name__", nil, time.Time{}, time.Time{}, "edge"); err != nil {
+		t.Fatalf("MetricsLabelValues: %v", err)
+	}
+	queries := local.lastQueries()
+	if len(queries) != 1 || queries[0] != `{guardian_partition="edge"}` {
+		t.Fatalf("selectors = %#v, want partition matcher for catalog discovery", queries)
+	}
+
+	if _, _, err := router.MetricsLabels(context.Background(), "t", nil, time.Time{}, time.Time{}, "edge"); err != nil {
+		t.Fatalf("MetricsLabels: %v", err)
+	}
+	if got := local.lastQueries(); len(got) != 1 || got[0] != `{guardian_partition="edge"}` {
+		t.Fatalf("label selectors = %#v, want partition matcher", got)
+	}
+}
+
+func TestRouterDiscoveryAppliesPartitionToUnmappedBackend(t *testing.T) {
+	remote := &discoveryUpstream{name: "edge-prom"}
+	router := newDiscoveryRouter(t, discoveryBackend{remoteBackend("edge-prom", KindPrometheus), remote})
+
+	if _, _, err := router.MetricsLabelValues(context.Background(), "t", "__name__", nil, time.Time{}, time.Time{}, "edge"); err != nil {
+		t.Fatalf("MetricsLabelValues: %v", err)
+	}
+	queries := remote.lastQueries()
+	for _, expected := range []string{
+		`{guardian_partition="edge"}`,
+		`{partition="edge"}`,
+		`{gcp_partition="edge"}`,
+	} {
+		found := false
+		for _, selector := range queries {
+			if selector == expected {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("selectors = %#v, missing %q", queries, expected)
+		}
+	}
+	for _, selector := range queries {
+		if strings.Contains(selector, `"@`) {
+			t.Fatalf("selectors = %#v, includes a quoted UTF-8 label", queries)
+		}
+	}
+}

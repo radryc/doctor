@@ -68,6 +68,16 @@ func (b *policyBackend) StreamMetricSeries(ctx context.Context, tenant string, q
 	return b.inner.StreamMetricSeries(ctx, tenant, query, from, to, yield)
 }
 
+// QueryServiceDiscovery is a pass-through so the policy wrapper does not hide
+// the manifest-backed service catalog RPC.
+func (b *policyBackend) QueryServiceDiscovery(ctx context.Context, tenant string, from, to time.Time) (segment.ServiceDiscoverySnapshot, error) {
+	source, ok := b.inner.(serviceDiscoverySource)
+	if !ok {
+		return segment.ServiceDiscoverySnapshot{}, fmt.Errorf("service discovery index is not supported by the configured backend")
+	}
+	return source.QueryServiceDiscovery(ctx, tenant, from, to)
+}
+
 // QueryLogsPartition reads one partition for discovery and still applies the
 // caller's visibility filter. Results are bounded by the caller's per-partition
 // discovery budget rather than a shared global cap.

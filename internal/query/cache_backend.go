@@ -166,6 +166,16 @@ func (b *cachingBackend) StreamMetricSeries(ctx context.Context, tenant string, 
 	return b.inner.StreamMetricSeries(ctx, tenant, query, from, to, yield)
 }
 
+// QueryServiceDiscovery is a pass-through so the cache wrapper does not hide
+// the manifest-backed service catalog RPC.
+func (b *cachingBackend) QueryServiceDiscovery(ctx context.Context, tenant string, from, to time.Time) (segment.ServiceDiscoverySnapshot, error) {
+	source, ok := b.inner.(serviceDiscoverySource)
+	if !ok {
+		return segment.ServiceDiscoverySnapshot{}, fmt.Errorf("service discovery index is not supported by the configured backend")
+	}
+	return source.QueryServiceDiscovery(ctx, tenant, from, to)
+}
+
 func (b *cachingBackend) QueryDuckDBSQL(ctx context.Context, tenant, dataset, query string, from, to time.Time, limit int, visiblePartitions []string, restricted bool) (monofsstore.DuckDBSQLResponse, error) {
 	return b.inner.QueryDuckDBSQL(ctx, tenant, dataset, query, from, to, limit, visiblePartitions, restricted)
 }

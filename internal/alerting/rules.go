@@ -288,6 +288,12 @@ func (s *Store) PutRuleGroup(ctx context.Context, tenant, partition, group strin
 // DeleteRuleGroup removes one rule group.
 func (s *Store) DeleteRuleGroup(ctx context.Context, tenant, partition, group string) error {
 	path := s.rulePath(tenant, partition, group)
+	if _, err := s.Files.ReadFile(ctx, path); err != nil {
+		if isNotExist(err) {
+			return ErrNotFound
+		}
+		return err
+	}
 	version := s.latestVersion(ctx, path)
 	if version == "absent" {
 		return ErrNotFound

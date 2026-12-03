@@ -33,6 +33,29 @@ func PartitionMatcher(provider Provider, partition string) (label, matcher strin
 	}
 }
 
+// PartitionMatchers returns matchers for the canonical partition labels that
+// are valid bare PromQL identifiers. Discovery uses it for backends with no
+// provider-specific mapping, where UTF-8 label names may not be supported.
+func PartitionMatchers(partition string) []string {
+	partition = strings.TrimSpace(partition)
+	if partition == "" {
+		return nil
+	}
+	out := make([]string, 0, len(PartitionKeys))
+	seen := make(map[string]struct{}, len(PartitionKeys))
+	for _, key := range PartitionKeys {
+		if !validLabelNamePattern.MatchString(key) {
+			continue
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, quoteMatcher(key, partition))
+	}
+	return out
+}
+
 // ApplyPartition rewrites query so it filters on the provider-specific
 // partition label. Queries that already constrain the label, and expressions
 // without a metric selector the injector understands, are returned unchanged.

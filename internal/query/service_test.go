@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -86,6 +87,7 @@ func TestHandleGuardianHealthUsesLivePartitionFallbackWithoutRecentEvents(t *tes
 }
 
 type fakeLogEngineBackend struct {
+	mu              sync.Mutex
 	logs            []segment.LogRecord
 	metrics         []segment.MetricPointRecord
 	traces          []segment.TraceRecord
@@ -135,7 +137,9 @@ func (f *fakeLogEngineBackend) QueryLogsRaw(_ context.Context, _ string, _ strin
 }
 
 func (f *fakeLogEngineBackend) QueryMetrics(_ context.Context, _ string, query segment.MetricQuery, from, to time.Time) ([]segment.MetricPointRecord, error) {
+	f.mu.Lock()
 	f.lastMetricQuery = query
+	f.mu.Unlock()
 	if fakeMetricDiscoveryMode(query) == fakeMetricDiscoveryModeNames {
 		seen := make(map[string]struct{})
 		filtered := make([]segment.MetricPointRecord, 0)
@@ -336,6 +340,7 @@ func fakeMetricLabelsMatch(metric segment.MetricPointRecord, matchers []segment.
 }
 
 func (f *fakeLogEngineBackend) QueryTraces(_ context.Context, _, traceID, service string, from, to time.Time, limit int) ([]segment.TraceRecord, error) {
+	f.mu.Lock()
 	f.lastLimit = limit
 	f.traceQueries = append(f.traceQueries, fakeTraceQuery{
 		traceID: traceID,
@@ -344,6 +349,7 @@ func (f *fakeLogEngineBackend) QueryTraces(_ context.Context, _, traceID, servic
 		to:      to,
 		limit:   limit,
 	})
+	f.mu.Unlock()
 
 	var filtered []segment.TraceRecord
 	for _, trace := range f.traces {
