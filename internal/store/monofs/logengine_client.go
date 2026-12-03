@@ -131,6 +131,50 @@ func (c *LogEngineClient) TelemetryEngine(ctx context.Context) (string, error) {
 	return "", nil
 }
 
+// commonRecordTenant returns the single tenant represented by a chunk. A
+// mixed-tenant batch is sent as tenantless so MonoFS can skip it safely.
+func commonRecordTenant(values []string) string {
+	tenant := ""
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if tenant == "" {
+			tenant = value
+			continue
+		}
+		if value != tenant {
+			return ""
+		}
+	}
+	return tenant
+}
+
+func logRecordTenants(records []segment.LogRecord) []string {
+	out := make([]string, len(records))
+	for i, record := range records {
+		out[i] = record.Tenant
+	}
+	return out
+}
+
+func metricRecordTenants(records []segment.MetricPointRecord) []string {
+	out := make([]string, len(records))
+	for i, record := range records {
+		out[i] = record.Tenant
+	}
+	return out
+}
+
+func traceRecordTenants(records []segment.TraceRecord) []string {
+	out := make([]string, len(records))
+	for i, record := range records {
+		out[i] = record.Tenant
+	}
+	return out
+}
+
 // IngestLogs sends log records to the monofs logengine.
 func (c *LogEngineClient) IngestLogs(ctx context.Context, chunkID string, records []segment.LogRecord) error {
 	entries := make([]*pb.LogEntry, 0, len(records))
@@ -152,6 +196,7 @@ func (c *LogEngineClient) IngestLogs(ctx context.Context, chunkID string, record
 	}
 	_, err := c.router.IngestLogs(ctx, &pb.IngestLogsRequest{
 		ChunkId: chunkID,
+		Tenant:  commonRecordTenant(logRecordTenants(records)),
 		Logs:    entries,
 	})
 	return err
@@ -183,6 +228,7 @@ func (c *LogEngineClient) IngestMetrics(ctx context.Context, chunkID string, rec
 	}
 	_, err := c.router.IngestMetrics(ctx, &pb.IngestMetricsRequest{
 		ChunkId: chunkID,
+		Tenant:  commonRecordTenant(metricRecordTenants(records)),
 		Metrics: entries,
 	})
 	return err
@@ -210,6 +256,7 @@ func (c *LogEngineClient) IngestTraces(ctx context.Context, chunkID string, reco
 	}
 	_, err := c.router.IngestTraces(ctx, &pb.IngestTracesRequest{
 		ChunkId: chunkID,
+		Tenant:  commonRecordTenant(traceRecordTenants(records)),
 		Spans:   entries,
 	})
 	return err
@@ -492,6 +539,45 @@ func protoMetricMatcherType(matchType segment.MetricMatchType) pb.MetricLabelMat
 	default:
 		return pb.MetricLabelMatcherType_METRIC_LABEL_MATCHER_TYPE_EQUAL
 	}
+}
+
+// QueryServiceDiscovery returns the manifest-backed service catalog for a
+// tenant. It is a single index RPC and never scans sample or log records.
+func (c *LogEngineClient) QueryServiceDiscovery(ctx context.Context, tenant string, from, to time.Time) (segment.ServiceDiscoverySnapshot, error) {
+	resp, err := c.router.QueryServiceDiscovery(ctx, &pb.ServiceDiscoveryRequest{
+		Tenant:       tenant,
+		FromUnixNano: timeToNano(from),
+		ToUnixNano:   timeToNano(to),
+	})
+	if err != nil {
+		return segment.ServiceDiscoverySnapshot{}, err
+	}
+	out := make([]segment.ServiceDiscoveryRecord, 0, len(resp.GetServices()))
+	for _, service := range resp.GetServices() {
+		if service == nil || service.GetService() == "" {
+			continue
+		}
+		record := segment.ServiceDiscoveryRecord{
+			Service:         service.GetService(),
+			Partitions:      append([]string(nil), service.GetPartitions()...),
+			Signals:         append([]string(nil), service.GetSignals()...),
+			AssetType:       service.GetAssetType(),
+			IdentityKind:    service.GetIdentityKind(),
+			LogCount:        int(service.GetLogCount()),
+			ErrorCount:      int(service.GetErrorCount()),
+			TraceCount:      int(service.GetTraceCount()),
+			TraceErrorCount: int(service.GetTraceErrorCount()),
+			MetricSeries:    int(service.GetMetricSeriesCount()),
+		}
+		if value := service.GetFirstSeenUnixNano(); value > 0 {
+			record.FirstSeen = time.Unix(0, value).UTC()
+		}
+		if value := service.GetLastSeenUnixNano(); value > 0 {
+			record.LastSeen = time.Unix(0, value).UTC()
+		}
+		out = append(out, record)
+	}
+	return segment.ServiceDiscoverySnapshot{Services: out, Partial: resp.GetPartial()}, nil
 }
 
 // QueryTraceDiscovery returns bounded trace discovery metadata (services,

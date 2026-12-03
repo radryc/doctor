@@ -86,8 +86,8 @@ func TestServiceDiscoveryFiltersPartitions(t *testing.T) {
 			{Service: "inventory.app", Timestamp: base, Partition: "div-b-inventory", Intent: "app", Asset: "service"},
 		},
 		metrics: []segment.MetricPointRecord{
-			{Service: "orders.app", MetricName: "http_requests_total", Timestamp: base, Partition: "div-a-orders", Attributes: map[string]string{"guardian_asset_type": "Compute"}},
-			{Service: "inventory.app", MetricName: "http_requests_total", Timestamp: base, Partition: "div-b-inventory", Attributes: map[string]string{"guardian_asset_type": "Compute"}},
+			{Service: "orders.app", MetricName: "http_requests_total", Timestamp: base, Partition: "div-a-orders", Attributes: map[string]string{"guardian_asset_type": "Compute", "guardian.partition": "div-a-orders"}},
+			{Service: "inventory.app", MetricName: "http_requests_total", Timestamp: base, Partition: "div-b-inventory", Attributes: map[string]string{"guardian_asset_type": "Compute", "guardian.partition": "div-b-inventory"}},
 		},
 	}
 	svc := &Service{defaultTenant: "default", logEngine: backend}

@@ -156,8 +156,26 @@ func (r *Router) discoveryTargets(match []string, partition string) ([]discovery
 		if !ok {
 			continue
 		}
-		if partition != "" && len(selectors) > 0 {
-			if provider := providerForBackend(backend); provider != "" {
+		if partition != "" {
+			provider := providerForBackend(backend)
+			switch {
+			case len(selectors) == 0 && provider != "":
+				// Catalog and label-discovery requests usually carry no metric
+				// selector, so there is nothing to rewrite. Build one from the
+				// provider's partition label so a partition-scoped metric browser
+				// does not list names from every partition.
+				if _, matcher, ok := telemetrylabels.PartitionMatcher(provider, partition); ok {
+					selectors = append(selectors, "{"+matcher+"}")
+				}
+			case len(selectors) == 0:
+				// A backend with no provider mapping (for example a generic
+				// Prometheus) uses the same canonical partition aliases as the
+				// result post-filter. Without this the picker would offer metrics
+				// that the graph resolves to an empty series.
+				for _, matcher := range telemetrylabels.PartitionMatchers(partition) {
+					selectors = append(selectors, "{"+matcher+"}")
+				}
+			case provider != "":
 				for i, selector := range selectors {
 					selectors[i] = telemetrylabels.ApplyPartition(selector, provider, partition)
 				}

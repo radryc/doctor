@@ -135,21 +135,24 @@ func recordsFromESQL(response esqlResponse, tenant, backend string, schema map[s
 
 	records := make([]segment.LogRecord, 0, len(response.Values))
 	for _, row := range response.Values {
+		if timestampIdx >= len(row) || bodyIdx >= len(row) {
+			continue
+		}
 		record := segment.LogRecord{
 			Tenant:    tenant,
 			Timestamp: esTime(row[timestampIdx]),
 			Body:      esStringValue(row[bodyIdx]),
 		}
-		if hasService {
+		if hasService && serviceIdx < len(row) {
 			record.Service = esStringValue(row[serviceIdx])
 		}
-		if hasLevel {
+		if hasLevel && levelIdx < len(row) {
 			record.SeverityText = esStringValue(row[levelIdx])
 		}
-		if hasTrace {
+		if hasTrace && traceIdx < len(row) {
 			record.TraceID = esStringValue(row[traceIdx])
 		}
-		if hasSpan {
+		if hasSpan && spanIdx < len(row) {
 			record.SpanID = esStringValue(row[spanIdx])
 		}
 		attributes := make(map[string]string)

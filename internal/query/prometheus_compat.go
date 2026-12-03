@@ -28,6 +28,7 @@ import (
 	"github.com/radryc/doctor/internal/buildinfo"
 	"github.com/radryc/doctor/internal/proxy"
 	"github.com/radryc/doctor/internal/segment"
+	"github.com/radryc/doctor/internal/telemetrylabels"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -234,8 +235,17 @@ func (q *doctorPromQuerier) Select(ctx context.Context, sortSeries bool, _ *prom
 }
 
 func (q *doctorPromQuerier) LabelValues(ctx context.Context, name string, _ *promstorage.LabelHints, matchers ...*promlabels.Matcher) ([]string, annotations.Annotations, error) {
-	if name == promlabels.MetricName && !hasPromMatchers(matchers) {
-		return q.discoverMetricNames(ctx)
+	if name == promlabels.MetricName {
+		// A partition-scoped metric catalog arrives as a single
+		// guardian_partition matcher. Use the chunk-index discovery path instead
+		// of scanning samples, which is the difference between a fast picker
+		// and a backend-timeout on a wide time window.
+		if partition, ok := partitionOnlyMetricMatcher(matchers); ok {
+			return q.discoverMetricNamesForPartition(ctx, partition)
+		}
+		if !hasPromMatchers(matchers) {
+			return q.discoverMetricNames(ctx)
+		}
 	}
 
 	discovered, err := q.discoverLabelValues(ctx, name, matchers)
@@ -405,15 +415,19 @@ func (q *doctorPromQuerier) seriesLabelMaps(ctx context.Context, matchers []*pro
 }
 
 func (q *doctorPromQuerier) discoverMetricNames(ctx context.Context) ([]string, annotations.Annotations, error) {
+	return q.discoverMetricNamesForPartition(ctx, q.partition)
+}
+
+func (q *doctorPromQuerier) discoverMetricNamesForPartition(ctx context.Context, partition string) ([]string, annotations.Annotations, error) {
 	values := make(map[string]struct{})
 	query := doctorDiscoveryQuery(doctorMetricDiscoveryModeNames, nil)
-	if q.partition != "" {
+	if partition != "" {
 		// Manifest discovery prunes chunks by the stored (dotted) partition
 		// label. MonoFS then produces the exact partition-scoped name set from
 		// the per-chunk series index without retaining full label maps.
 		query.LabelMatchers = append(query.LabelMatchers, segment.MetricLabelMatcher{
 			Name:  attrGuardianPartition,
-			Value: q.partition,
+			Value: partition,
 			Type:  segment.MetricMatchEqual,
 		})
 	}
@@ -1314,6 +1328,21 @@ func hasPromMatchers(matchers []*promlabels.Matcher) bool {
 		}
 	}
 	return false
+}
+
+// partitionOnlyMetricMatcher recognizes the single-matcher selector used by a
+// partition-scoped metric catalog. Keeping this narrow avoids bypassing the
+// sample-scan path for arbitrary selectors.
+func partitionOnlyMetricMatcher(matchers []*promlabels.Matcher) (string, bool) {
+	if len(matchers) != 1 || matchers[0] == nil {
+		return "", false
+	}
+	matcher := matchers[0]
+	if matcher.Name != telemetrylabels.GuardianPartition || matcher.Type != promlabels.MatchEqual {
+		return "", false
+	}
+	partition := strings.TrimSpace(matcher.Value)
+	return partition, partition != ""
 }
 
 // requestPrometheusContext applies the optional Prometheus-compatible

@@ -359,7 +359,7 @@ func jitter(key string, interval time.Duration) time.Duration {
 	hasher := fnv.New32a()
 	_, _ = hasher.Write([]byte(key))
 	spread := interval / 10
-	if spread <= 0 {
+	if spread < time.Millisecond {
 		return 0
 	}
 	return time.Duration(hasher.Sum32()%uint32(spread/time.Millisecond)) * time.Millisecond

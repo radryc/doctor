@@ -48,6 +48,12 @@ type LogEngineBackend interface {
 	QueryDuckDBSQL(ctx context.Context, tenant, dataset, query string, from, to time.Time, limit int, visiblePartitions []string, restricted bool) (monofsstore.DuckDBSQLResponse, error)
 }
 
+// serviceDiscoverySource is implemented by the MonoFS logengine client when
+// the manifest-backed service catalog RPC is available.
+type serviceDiscoverySource interface {
+	QueryServiceDiscovery(ctx context.Context, tenant string, from, to time.Time) (segment.ServiceDiscoverySnapshot, error)
+}
+
 type Service struct {
 	defaultTenant          string
 	tenantHeader           string
@@ -2319,6 +2325,7 @@ type svcInfo struct {
 	assetType           string
 	identityKind        string
 	partition           string
+	partitions          map[string]struct{}
 	intent              string
 	asset               string
 	cluster             string
@@ -2348,6 +2355,7 @@ type discoveredService struct {
 	HasLogs       bool     `json:"has_logs"`
 	MetricNames   []string `json:"metric_names,omitempty"`
 	Partition     string   `json:"partition,omitempty"`
+	partitions    []string
 	Intent        string   `json:"intent,omitempty"`
 	Asset         string   `json:"asset,omitempty"`
 	Cluster       string   `json:"cluster,omitempty"`
@@ -2370,7 +2378,21 @@ func (s *Service) filterVisibleServices(ctx context.Context, services []discover
 	id := identityFromContext(ctx)
 	kept := make([]discoveredService, 0, len(services))
 	for _, svc := range services {
-		if s.policyGate.CanSeePartition(id, svc.Partition) {
+		visible := false
+		if len(svc.partitions) > 0 {
+			// A shared service can report from several partitions. Keep it when
+			// any of them is visible instead of hiding it based on whichever
+			// record happened to be merged last.
+			for _, partition := range svc.partitions {
+				if s.policyGate.CanSeePartition(id, partition) {
+					visible = true
+					break
+				}
+			}
+		} else {
+			visible = s.policyGate.CanSeePartition(id, svc.Partition)
+		}
+		if visible {
 			kept = append(kept, svc)
 		}
 	}
@@ -2389,8 +2411,25 @@ func mergeServiceIdentity(info *svcInfo, primary, secondary map[string]string, p
 	if info == nil {
 		return
 	}
+	if partition == "" && intent == "" && asset == "" {
+		// Series-index metadata for older stores may carry identity only in the
+		// projected label map. Fill the typed fields from there before merging.
+		partition, intent, asset = identityFromAttributes(primary)
+		if partition == "" && intent == "" && asset == "" {
+			partition, intent, asset = identityFromAttributes(secondary)
+		}
+	}
 	if partition != "" {
-		info.partition = partition
+		if info.partitions == nil {
+			info.partitions = make(map[string]struct{})
+		}
+		info.partitions[partition] = struct{}{}
+		// Keep the representative partition deterministic. Discovery scans run
+		// concurrently, so last-write-wins made the exposed partition (and the
+		// visibility decision) depend on scan order.
+		if info.partition == "" || partition < info.partition {
+			info.partition = partition
+		}
 	}
 	if intent != "" {
 		info.intent = intent
@@ -2433,8 +2472,9 @@ func (s *Service) handleServiceDiscovery(w http.ResponseWriter, r *http.Request)
 	tenant := s.tenantFromRequest(r)
 	window := parseWindow(r.URL.Query().Get("window"))
 	if window == 0 {
-		window = 24 * time.Hour
+		window = time.Hour
 	}
+	window = capServiceDiscoveryWindow(window)
 	includeAssets := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("include_assets")), "true")
 	scope := s.discoveryScopeKey(r.Context(), policy.SignalLogs, policy.SignalTraces)
 	if s.aws != nil {
@@ -2451,7 +2491,7 @@ func (s *Service) handleServiceDiscovery(w http.ResponseWriter, r *http.Request)
 		discoveryBucket(time.Now()),
 	}, "\x00")
 
-	body, cacheStatus, err := s.getDiscoveryCache().getOrLoad(r.Context(), cacheKey, 5*time.Second, func(ctx context.Context) ([]byte, error) {
+	body, cacheStatus, err := s.getDiscoveryCache().getOrLoad(r.Context(), cacheKey, 15*time.Second, func(ctx context.Context) ([]byte, error) {
 		recorder := &bufferedResponse{}
 		s.serveServiceDiscovery(recorder, r.Clone(ctx))
 		if recorder.status != 0 && recorder.status != http.StatusOK {
@@ -2482,6 +2522,80 @@ func (s *Service) handleServiceDiscovery(w http.ResponseWriter, r *http.Request)
 // is not consumed by a noisy neighbour.
 const maxDiscoveryRecordsPerPartition = 1000
 
+const (
+	// maxServiceDiscoveryWindow bounds the APM catalog scan. A wider range turns
+	// the per-signal storage query into a multi-second scan and makes the
+	// catalog depend on which scans finish before the deadline.
+	maxServiceDiscoveryWindow = 5 * time.Minute
+	// discoveryScanConcurrency bounds how many partition/signal scans run at
+	// once. Discovery used to scan every partition sequentially, which made the
+	// page take longer than the cache deadline and return a different partial
+	// list on each refresh.
+	discoveryScanConcurrency = 12
+	// discoveryScanTimeout caps one partition/signal scan. A slow or down
+	// backend is skipped instead of consuming the whole discovery budget.
+	discoveryScanTimeout = 3 * time.Second
+	// discoveryGlobalScanTimeout gives an unpinned scan (the common admin path)
+	// enough time to read the recent window in one storage call.
+	discoveryGlobalScanTimeout = 10 * time.Second
+)
+
+func capServiceDiscoveryWindow(window time.Duration) time.Duration {
+	if window <= 0 || window > maxServiceDiscoveryWindow {
+		return maxServiceDiscoveryWindow
+	}
+	return window
+}
+
+type discoveryScanJob struct {
+	partition string
+	run       func(context.Context, string) bool
+}
+
+// runDiscoveryScans executes partition/signal scans with bounded concurrency.
+// It returns false when the caller context expired or a scan failed/timed out,
+// so callers can distinguish a complete catalog from a partial one.
+func runDiscoveryScans(ctx context.Context, jobs []discoveryScanJob) bool {
+	if len(jobs) == 0 {
+		return true
+	}
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		complete = true
+	)
+	sem := make(chan struct{}, discoveryScanConcurrency)
+	for _, job := range jobs {
+		job := job
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				mu.Lock()
+				complete = false
+				mu.Unlock()
+				return
+			}
+			defer func() { <-sem }()
+			timeout := discoveryScanTimeout
+			if job.partition == "" {
+				timeout = discoveryGlobalScanTimeout
+			}
+			scanCtx, cancel := context.WithTimeout(ctx, timeout)
+			defer cancel()
+			if !job.run(scanCtx, job.partition) {
+				mu.Lock()
+				complete = false
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	return complete
+}
+
 // discoveryScanPartitions returns the partitions to scan individually for a
 // signal. A nil result means the caller should fall back to a single unpinned
 // scan (no policy catalog is available).
@@ -2497,14 +2611,21 @@ func (s *Service) discoveryScanPartitions(ctx context.Context, signal policy.Sig
 	if len(known) == 0 {
 		return nil
 	}
+	// Callers with global read access do not need a per-partition fan-out: one
+	// unpinned scan returns the same catalog with a small number of storage
+	// calls. This is the common operator/admin path.
+	if s.policyGate.IsAdmin(identityFromContext(ctx)) {
+		return nil
+	}
 	// Logs and traces are filtered by the caller's visibility, so only scan
 	// what the caller may read. Metrics stay globally readable, so scan the
-	// whole catalog to keep discovery fair for everyone.
+	// whole catalog to keep discovery fair for restricted users.
 	if signal != policy.SignalMetrics && s.policyGate.Enforced() {
 		visible, restricted := s.policyGate.ReadPartitions(identityFromContext(ctx), signal)
 		if restricted {
 			return intersectPartitions(known, visible)
 		}
+		return nil
 	}
 	return known
 }
@@ -2536,8 +2657,9 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 	tenant := s.tenantFromRequest(r)
 	window := parseWindow(r.URL.Query().Get("window"))
 	if window == 0 {
-		window = 24 * time.Hour
+		window = time.Hour
 	}
+	window = capServiceDiscoveryWindow(window)
 	cutoff := time.Now().UTC().Add(-window)
 
 	svcMap := make(map[string]*svcInfo)
@@ -2552,23 +2674,84 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 
 	ctx := r.Context()
 	now := time.Now().UTC()
+	logCountBySvc := make(map[string]int)
+	errorCountBySvc := make(map[string]int)
+	totalLogs := 0
 
-	// Collect services from traces. When the policy catalog lists partitions,
-	// scan each one with its own budget so a loud partition cannot consume the
-	// shared newest-N window and hide quieter ones.
-	scanTraces := func(partition string, limit int) {
-		var (
-			traces []segment.TraceRecord
-			err    error
-		)
-		if partitioned, ok := s.logEngine.(partitionedTraceQueryBackend); ok && partition != "" {
-			traces, err = partitioned.QueryTracesPartition(ctx, tenant, "", "", partition, cutoff, now, limit)
-		} else {
-			traces, err = s.logEngine.QueryTraces(ctx, tenant, "", "", cutoff, now, limit)
-		}
-		if err != nil {
+	if source, ok := s.logEngine.(serviceDiscoverySource); ok {
+		if snapshot, err := source.QueryServiceDiscovery(ctx, tenant, cutoff, now); err == nil {
+			for _, record := range snapshot.Services {
+				info := getInfo(record.Service)
+				for _, signal := range record.Signals {
+					switch strings.ToLower(strings.TrimSpace(signal)) {
+					case "logs":
+						info.hasLogs = true
+					case "metrics":
+						info.hasMetrics = true
+					case "traces":
+						info.hasTraces = true
+					}
+				}
+				for _, partition := range record.Partitions {
+					if partition == "" {
+						continue
+					}
+					if info.partitions == nil {
+						info.partitions = make(map[string]struct{})
+					}
+					info.partitions[partition] = struct{}{}
+					if info.partition == "" || partition < info.partition {
+						info.partition = partition
+					}
+				}
+				if record.AssetType != "" {
+					info.assetType = record.AssetType
+				}
+				if record.IdentityKind != "" {
+					info.identityKind = record.IdentityKind
+				}
+				if record.TraceCount > info.traceSpanCount {
+					info.traceSpanCount = record.TraceCount
+				}
+				info.traceErrorCount = record.TraceErrorCount
+				if record.LogCount > 0 {
+					logCountBySvc[record.Service] = record.LogCount
+					errorCountBySvc[record.Service] = record.ErrorCount
+					totalLogs += record.LogCount
+				}
+				if record.LastSeen.After(info.lastSeen) {
+					info.lastSeen = record.LastSeen
+				}
+			}
+			s.addAWSServiceInfos(ctx, getInfo)
+			s.writeServiceDiscoveryResponse(w, r, tenant, window, svcMap, logCountBySvc, errorCountBySvc, totalLogs, snapshot.Partial)
 			return
 		}
+	}
+
+	var mergeMu sync.Mutex
+
+	scanTraces := func(scanCtx context.Context, _ string) bool {
+		if discovery, ok := s.logEngine.(traceDiscoverySource); ok {
+			names, err := discovery.QueryTraceDiscovery(scanCtx, tenant, "services", "", cutoff, now)
+			if err == nil {
+				mergeMu.Lock()
+				for _, name := range names {
+					if name == "" {
+						continue
+					}
+					getInfo(name).hasTraces = true
+				}
+				mergeMu.Unlock()
+				return true
+			}
+		}
+		traces, err := s.logEngine.QueryTraces(scanCtx, tenant, "", "", cutoff, now, maxDiscoveryScannedRecords/2)
+		if err != nil {
+			return false
+		}
+		mergeMu.Lock()
+		defer mergeMu.Unlock()
 		for _, t := range traces {
 			if t.Service == "" {
 				continue
@@ -2590,33 +2773,16 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 				info.lastSeen = t.EndTime
 			}
 		}
-	}
-	if partitions := s.discoveryScanPartitions(ctx, policy.SignalTraces); len(partitions) > 0 {
-		for _, partition := range partitions {
-			scanTraces(partition, maxDiscoveryRecordsPerPartition)
-		}
-	} else {
-		scanTraces("", maxDiscoveryScannedRecords/2)
+		return true
 	}
 
-	// Collect services from logs, using the same per-partition budget as
-	// traces.
-	logCountBySvc := make(map[string]int)
-	errorCountBySvc := make(map[string]int)
-	totalLogs := 0
-	scanLogs := func(partition string, limit int) {
-		var (
-			logs []segment.LogRecord
-			err  error
-		)
-		if partitioned, ok := s.logEngine.(partitionedLogQueryBackend); ok && partition != "" {
-			logs, err = partitioned.QueryLogsPartition(ctx, tenant, "", "", partition, cutoff, now, limit)
-		} else {
-			logs, err = s.logEngine.QueryLogs(ctx, tenant, "", "", cutoff, now, limit)
-		}
+	scanLogs := func(scanCtx context.Context, _ string) bool {
+		logs, err := s.logEngine.QueryLogs(scanCtx, tenant, "", "", cutoff, now, 2000)
 		if err != nil {
-			return
+			return false
 		}
+		mergeMu.Lock()
+		defer mergeMu.Unlock()
 		for _, l := range logs {
 			if l.Service == "" {
 				continue
@@ -2635,47 +2801,37 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 				info.lastSeen = l.Timestamp
 			}
 		}
-	}
-	if partitions := s.discoveryScanPartitions(ctx, policy.SignalLogs); len(partitions) > 0 {
-		for _, partition := range partitions {
-			scanLogs(partition, maxDiscoveryRecordsPerPartition)
-		}
-	} else {
-		scanLogs("", maxDiscoveryScannedRecords/2)
+		return true
 	}
 
-	// Discover metric names per service via Prometheus labels. Stream the
-	// records so an unbounded number of samples cannot exhaust memory. Metrics
-	// are globally readable, so every catalog partition is scanned with its own
-	// budget; one shared newest-N scan lets the loudest partition hide the
-	// rest (the noisy-neighbour case seen with monofs vs memebank).
 	end := time.Now().UTC()
 	start := end.Add(-window)
-	scanMetrics := func(query segment.MetricQuery, limit int) {
+	scanMetrics := func(scanCtx context.Context, _ string) bool {
+		limit := maxDiscoveryScannedRecords
 		scanned := 0
-		_ = s.logEngine.StreamMetrics(ctx, tenant, query, start, end, func(m segment.MetricPointRecord) error {
+		err := s.logEngine.StreamMetricSeries(scanCtx, tenant, segment.MetricQuery{}, start, end, func(meta segment.MetricSeriesMeta) error {
 			if scanned >= limit {
 				return errDiscoveryScanLimit
 			}
 			scanned++
-			if m.Service == "" {
+			if meta.Service == "" {
 				return nil
 			}
-			info := getInfo(m.Service)
+			mergeMu.Lock()
+			info := getInfo(meta.Service)
 			info.hasMetrics = true
-			partition, intent, asset := metricIdentity(m)
-			mergeServiceIdentity(info, m.ResourceAttributes, m.Attributes, partition, intent, asset)
-			if m.MetricName == assetObservationMetric {
+			mergeServiceIdentity(info, meta.Labels, nil, meta.Partition, meta.Intent, meta.Asset)
+			if meta.MetricName == assetObservationMetric {
 				info.hasAssetObservation = true
 				// Asset observation describes the target, so its point-level alias
 				// and type win over the producer's resource metadata.
-				info.alias = firstNonEmpty(m.Attributes["service.alias"], m.Attributes["service_alias"])
+				info.alias = firstNonEmpty(meta.Labels["service.alias"], meta.Labels["service_alias"])
 				info.identityKind = "managed"
 				// Asset observation describes the target, so its point-level type
 				// wins over the producer's resource type.
 				if assetType := firstNonEmpty(
-					m.Attributes["guardian_asset_type"],
-					m.Attributes["guardian.asset.type"],
+					meta.Labels["guardian_asset_type"],
+					meta.Labels["guardian.asset.type"],
 					info.assetType,
 				); assetType != "" {
 					info.assetType = assetType
@@ -2686,29 +2842,33 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 			} else {
 				info.hasRuntimeMetrics = true
 			}
-			if m.MetricName != "" {
-				info.metricNames[m.MetricName] = struct{}{}
+			if meta.MetricName != "" {
+				info.metricNames[meta.MetricName] = struct{}{}
 			}
-			if m.Timestamp.After(info.lastSeen) {
-				info.lastSeen = m.Timestamp
+			if meta.MaxTime.After(info.lastSeen) {
+				info.lastSeen = meta.MaxTime
 			}
+			mergeMu.Unlock()
 			return nil
 		})
-	}
-	if partitions := s.discoveryScanPartitions(ctx, policy.SignalMetrics); len(partitions) > 0 {
-		for _, partition := range partitions {
-			scanMetrics(segment.MetricQuery{
-				VisiblePartitions:    []string{partition},
-				VisiblePartitionsSet: true,
-			}, maxDiscoveryRecordsPerPartition)
-		}
-	} else {
-		scanMetrics(segment.MetricQuery{}, maxDiscoveryScannedRecords)
+		return err == nil || errors.Is(err, errDiscoveryScanLimit)
 	}
 
+	jobs := []discoveryScanJob{
+		{run: scanTraces},
+		{run: scanLogs},
+		{run: scanMetrics},
+	}
+	partial := !runDiscoveryScans(ctx, jobs)
+
+	s.addAWSServiceInfos(ctx, getInfo)
+	s.writeServiceDiscoveryResponse(w, r, tenant, window, svcMap, logCountBySvc, errorCountBySvc, totalLogs, partial)
+}
+
+func (s *Service) addAWSServiceInfos(ctx context.Context, getInfo func(string) *svcInfo) {
 	// Federated X-Ray services are trace-only signals; add them (with their AWS
 	// partition) so AWS workloads show up next to native services.
-	for _, svc := range s.awsServiceInfos(r.Context()) {
+	for _, svc := range s.awsServiceInfos(ctx) {
 		if svc.Name == "" {
 			continue
 		}
@@ -2722,7 +2882,19 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 			info.partition = partition
 		}
 	}
+}
 
+func (s *Service) writeServiceDiscoveryResponse(
+	w http.ResponseWriter,
+	r *http.Request,
+	tenant string,
+	window time.Duration,
+	svcMap map[string]*svcInfo,
+	logCountBySvc map[string]int,
+	errorCountBySvc map[string]int,
+	totalLogs int,
+	partial bool,
+) {
 	includeAssets := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("include_assets")), "true")
 	services := make([]discoveredService, 0, len(svcMap))
 	for name, info := range svcMap {
@@ -2767,6 +2939,11 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 		if s.policyGate != nil && partition != "" {
 			partition = s.policyGate.CanonicalPartition("", "", partition)
 		}
+		partitions := make([]string, 0, len(info.partitions))
+		for seen := range info.partitions {
+			partitions = append(partitions, seen)
+		}
+		sort.Strings(partitions)
 		services = append(services, discoveredService{
 			Name:          name,
 			FullName:      fullName,
@@ -2781,6 +2958,7 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 			HasLogs:       info.hasLogs,
 			MetricNames:   metricNames,
 			Partition:     partition,
+			partitions:    partitions,
 			Intent:        info.intent,
 			Asset:         info.asset,
 			Cluster:       info.cluster,
@@ -2804,6 +2982,7 @@ func (s *Service) serveServiceDiscovery(w http.ResponseWriter, r *http.Request) 
 		"services":       services,
 		"total_services": len(services),
 		"include_assets": includeAssets,
+		"partial":        partial,
 		"discovered_at":  time.Now().UTC(),
 	})
 }
@@ -2819,6 +2998,7 @@ func newSvcInfo() *svcInfo {
 		metricNames:   make(map[string]struct{}),
 		traceIDs:      make(map[string]struct{}),
 		traceErrorIDs: make(map[string]struct{}),
+		partitions:    make(map[string]struct{}),
 	}
 }
 

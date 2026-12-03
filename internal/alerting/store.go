@@ -570,6 +570,12 @@ func (s *Store) PutSilence(ctx context.Context, silence Silence) error {
 // DeleteSilence removes a silence.
 func (s *Store) DeleteSilence(ctx context.Context, tenant, partition, id string) error {
 	path := s.silencePath(tenant, partition, id)
+	if _, err := s.Files.ReadFile(ctx, path); err != nil {
+		if isNotExist(err) {
+			return ErrNotFound
+		}
+		return err
+	}
 	version := s.latestVersion(ctx, path)
 	if version == "absent" {
 		return ErrNotFound

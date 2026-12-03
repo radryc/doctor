@@ -101,6 +101,12 @@ func (s *SLOStore) Put(ctx context.Context, slo SLO) (*SLO, error) {
 // Delete removes one SLO definition and its status snapshot.
 func (s *SLOStore) Delete(ctx context.Context, tenant, partition, id string) error {
 	path := s.sloPath(tenant, partition, id)
+	if _, err := s.Files.ReadFile(ctx, path); err != nil {
+		if isNotExist(err) {
+			return ErrNotFound
+		}
+		return err
+	}
 	version := s.latestVersion(ctx, path)
 	if version == "absent" {
 		return ErrNotFound

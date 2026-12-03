@@ -510,7 +510,7 @@ func writeTempoMetricsError(w http.ResponseWriter, err error) {
 func (s *Service) handleTempoMetricsQueryRange(w http.ResponseWriter, r *http.Request) {
 	query, start, end, step, err := s.traceQLMetricsRequest(r)
 	if err != nil {
-		writeTempoMetricsError(w, err)
+		writeTempoError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := s.traceMetricsAccessError(r.Context()); err != nil {
@@ -530,7 +530,7 @@ func (s *Service) handleTempoMetricsQueryRange(w http.ResponseWriter, r *http.Re
 func (s *Service) handleTempoMetricsQuery(w http.ResponseWriter, r *http.Request) {
 	query, start, end, _, err := s.traceQLMetricsRequest(r)
 	if err != nil {
-		writeTempoMetricsError(w, err)
+		writeTempoError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := s.traceMetricsAccessError(r.Context()); err != nil {

@@ -1,6 +1,9 @@
 package telemetrylabels
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestApplyPartitionDoctor(t *testing.T) {
 	got := ApplyPartition(`{__name__="guardian_results_executions"}`, ProviderDoctor, "doctor")
@@ -63,5 +66,34 @@ func TestPartitionMatcherUnsupportedProvider(t *testing.T) {
 	}
 	if _, _, ok := PartitionMatcher(ProviderDoctor, ""); ok {
 		t.Fatal("unexpected matcher for an empty partition")
+	}
+}
+
+func TestPartitionMatchersCoversBareAliases(t *testing.T) {
+	matchers := PartitionMatchers("edge")
+	want := []string{
+		`guardian_partition="edge"`,
+		`partition="edge"`,
+		`gcp_partition="edge"`,
+	}
+	for _, expected := range want {
+		found := false
+		for _, matcher := range matchers {
+			if matcher == expected {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("PartitionMatchers() = %#v, missing %q", matchers, expected)
+		}
+	}
+	for _, matcher := range matchers {
+		if strings.Contains(matcher, `"@`) {
+			t.Fatalf("PartitionMatchers() = %#v, includes a quoted UTF-8 label", matchers)
+		}
+	}
+	if got := PartitionMatchers(""); got != nil {
+		t.Fatalf("PartitionMatchers(\"\") = %#v, want nil", got)
 	}
 }
