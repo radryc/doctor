@@ -111,7 +111,13 @@ const TYPE_PRESETS: Record<string, Partial<Receiver>> = {
   },
   fcb: {
     target: "",
-    description: "Sends to an FCB notification target. Leave the target empty to use the FCB on-call rotation.",
+    severities: ["critical"],
+    description: "Pages the on-call phone through FCB/FCM. Critical alerts only.",
+  },
+  kestrel: {
+    target: "ops",
+    severities: ["non-critical"],
+    description: "Files a Kestrel issue instead of paging. Non-critical alerts only; uses the Sentinel Kestrel config.",
   },
   webhook: {
     url: "https://example.com/hooks/sentinel",
@@ -129,6 +135,7 @@ const TYPE_LABELS: Record<string, string> = {
   zoom: "Zoom Team Chat",
   android: "Android",
   fcb: "FCB",
+  kestrel: "Kestrel",
 };
 
 function endpointIcon(type: string) {
@@ -371,6 +378,7 @@ export default function RoutingBoard({
       secretEnv: "",
       target: "",
       headers: undefined,
+      severities: undefined,
       format: undefined,
       templates: undefined,
       ...TYPE_PRESETS[type],
@@ -702,6 +710,11 @@ export default function RoutingBoard({
                             <span className="rounded border border-slate-700 px-1 py-0.5 text-[9px] uppercase text-slate-400">
                               {TYPE_LABELS[receiver.type] || receiver.type}
                             </span>
+                            {receiver.severities && receiver.severities.length > 0 && (
+                              <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1 py-0.5 text-[9px] uppercase text-violet-300">
+                                {receiver.severities.join(" / ")}
+                              </span>
+                            )}
                             {isDefault && (
                               <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 py-0.5 text-[9px] text-emerald-300">default</span>
                             )}
@@ -1032,10 +1045,26 @@ export default function RoutingBoard({
                 </p>
               </>
             )}
+            {draft.receiver.type === "kestrel" && (
+              <>
+                <label className="mt-3 block text-[11px] text-slate-400">
+                  Project key
+                  <input
+                    value={draft.receiver.target ?? ""}
+                    onChange={(event) => updateDraft({ target: event.target.value })}
+                    className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs"
+                    placeholder="ops"
+                  />
+                </label>
+                <p className="mt-2 text-[10px] text-slate-500">
+                  Non-critical alerts become issues in this Kestrel project. The base URL and API token default to the Sentinel Kestrel config (DOCTOR_SENTINEL_KESTREL_URL / DOCTOR_SENTINEL_KESTREL_TOKEN).
+                </p>
+              </>
+            )}
             {draft.receiver.type !== "fcb" && (
               <>
                 <label className="mt-3 block text-[11px] text-slate-400">
-                  URL
+                  {draft.receiver.type === "kestrel" ? "Kestrel base URL" : "URL"}
                   <input
                     value={draft.receiver.url ?? ""}
                     onChange={(event) => updateDraft({ url: event.target.value })}
@@ -1043,21 +1072,21 @@ export default function RoutingBoard({
                   />
                 </label>
                 <label className="mt-3 block text-[11px] text-slate-400">
-                  Webhook URL environment variable
+                  {draft.receiver.type === "kestrel" ? "Kestrel URL environment variable" : "Webhook URL environment variable"}
                   <input
                     value={draft.receiver.urlEnv ?? ""}
                     onChange={(event) => updateDraft({ urlEnv: event.target.value })}
                     className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs"
-                    placeholder="TEAMS_ONCALL_WEBHOOK_URL"
+                    placeholder={draft.receiver.type === "kestrel" ? "KESTREL_URL" : "TEAMS_ONCALL_WEBHOOK_URL"}
                   />
                 </label>
                 <label className="mt-3 block text-[11px] text-slate-400">
-                  Credential environment variable
+                  {draft.receiver.type === "kestrel" ? "Kestrel API token environment variable" : "Credential environment variable"}
                   <input
                     value={draft.receiver.secretEnv ?? ""}
                     onChange={(event) => updateDraft({ secretEnv: event.target.value })}
                     className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs"
-                    placeholder="PAGERDUTY_ROUTING_KEY"
+                    placeholder={draft.receiver.type === "kestrel" ? "KESTREL_API_TOKEN" : "PAGERDUTY_ROUTING_KEY"}
                   />
                 </label>
                 <p className="mt-2 text-[10px] text-slate-500">
@@ -1065,6 +1094,22 @@ export default function RoutingBoard({
                 </p>
               </>
             )}
+            <label className="mt-3 block text-[11px] text-slate-400">
+              Deliver only these severities (comma separated; blank = all)
+              <input
+                value={(draft.receiver.severities ?? []).join(", ")}
+                onChange={(event) =>
+                  updateDraft({
+                    severities: event.target.value
+                      .split(",")
+                      .map((value) => value.trim())
+                      .filter(Boolean),
+                  })
+                }
+                className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs"
+                placeholder="critical, warning, info, or non-critical"
+              />
+            </label>
             <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-4 flex justify-end gap-2 border-t border-slate-800 bg-slate-900 px-5 pb-5 pt-3">
               <button type="button" onClick={() => setDraft(null)} className="btn text-xs">Cancel</button>
               <button type="button" onClick={saveEndpoint} className="btn btn--primary text-xs">Save destination</button>

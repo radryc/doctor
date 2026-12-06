@@ -195,6 +195,8 @@ export interface Receiver {
   headers?: Record<string, string>;
   timeout?: string;
   events?: string[];
+  /** Severity filter; empty accepts all. "non-critical" excludes critical. */
+  severities?: string[];
   format?: Record<string, string>;
   templates?: Record<string, string>;
 }

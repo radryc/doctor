@@ -113,6 +113,82 @@ func TestLoadSentinelFCBAliasEnv(t *testing.T) {
 	}
 }
 
+func TestLoadSentinelKestrelIsOptional(t *testing.T) {
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_URL", "")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_ENABLED", "")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_TOKEN", "")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_PROJECT", "")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_PRINCIPAL", "")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_TIMEOUT", "")
+	t.Setenv("DOCTOR_KESTREL_URL", "")
+	t.Setenv("DOCTOR_KESTREL_ENABLED", "")
+	t.Setenv("DOCTOR_KESTREL_TOKEN", "")
+	t.Setenv("DOCTOR_KESTREL_PROJECT", "")
+	t.Setenv("DOCTOR_KESTREL_PRINCIPAL", "")
+	t.Setenv("DOCTOR_KESTREL_TIMEOUT", "")
+	t.Setenv("DOCTOR_SENTINEL_FCB_BACKEND_URL", "")
+	t.Setenv("DOCTOR_SENTINEL_FCB_ENABLED", "")
+	unsetEnv(t, "DOCTOR_SENTINEL_DEFAULT_RECEIVER")
+
+	cfg := LoadSentinel("doctor-sentinel")
+	if cfg.KestrelEnabled {
+		t.Fatal("KestrelEnabled = true, want false when no URL is configured")
+	}
+	if cfg.KestrelProject != "ops" {
+		t.Fatalf("KestrelProject = %q, want ops", cfg.KestrelProject)
+	}
+	if cfg.KestrelPrincipal != "doctor" {
+		t.Fatalf("KestrelPrincipal = %q, want doctor", cfg.KestrelPrincipal)
+	}
+	if cfg.KestrelTimeout != 10*time.Second {
+		t.Fatalf("KestrelTimeout = %v", cfg.KestrelTimeout)
+	}
+}
+
+func TestLoadSentinelKestrelEnablesWithURL(t *testing.T) {
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_URL", "http://kestrel:8080")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_ENABLED", "")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_TOKEN", "machine-token")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_PROJECT", "ops")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_PRINCIPAL", "doctor-sentinel")
+	t.Setenv("DOCTOR_SENTINEL_KESTREL_TIMEOUT", "3s")
+	t.Setenv("DOCTOR_SENTINEL_FCB_BACKEND_URL", "")
+	t.Setenv("DOCTOR_SENTINEL_FCB_ENABLED", "")
+	unsetEnv(t, "DOCTOR_SENTINEL_DEFAULT_RECEIVER")
+
+	cfg := LoadSentinel("doctor-sentinel")
+	if !cfg.KestrelEnabled {
+		t.Fatal("KestrelEnabled = false, want true when a URL is configured")
+	}
+	if cfg.DefaultReceiver != "kestrel" {
+		t.Fatalf("DefaultReceiver = %q, want kestrel when FCB is disabled", cfg.DefaultReceiver)
+	}
+	if cfg.KestrelBaseURL != "http://kestrel:8080" || cfg.KestrelToken != "machine-token" {
+		t.Fatalf("kestrel config = %#v", cfg)
+	}
+	if cfg.KestrelProject != "ops" || cfg.KestrelPrincipal != "doctor-sentinel" {
+		t.Fatalf("kestrel identity = %#v", cfg)
+	}
+	if cfg.KestrelTimeout != 3*time.Second {
+		t.Fatalf("KestrelTimeout = %v", cfg.KestrelTimeout)
+	}
+}
+
+func unsetEnv(t *testing.T, key string) {
+	t.Helper()
+	previous, ok := os.LookupEnv(key)
+	if err := os.Unsetenv(key); err != nil {
+		t.Fatalf("unset %s: %v", key, err)
+	}
+	t.Cleanup(func() {
+		if ok {
+			_ = os.Setenv(key, previous)
+		} else {
+			_ = os.Unsetenv(key)
+		}
+	})
+}
+
 func TestLoadIngestRequiresAuthToken(t *testing.T) {
 	t.Setenv("DOCTOR_PRIVACY_HMAC_KEY", "test-hmac-key")
 	t.Setenv("DOCTOR_INGEST_AUTH_TOKEN", "")

@@ -17,6 +17,9 @@ type Runtime struct {
 	URLPolicy *netguard.Policy
 	// FCB configures the optional fcm-bridge backend used by fcb receivers.
 	FCB FCBConfig
+	// Kestrel configures the optional Kestrel issue tracker used by kestrel
+	// receivers (non-critical alerts become issues instead of phone pages).
+	Kestrel KestrelConfig
 }
 
 // Sender is the extension point. Implement it in a new file under
@@ -144,6 +147,7 @@ func DefaultRegistry() *Registry {
 			PagerDutySender{},
 			AndroidSender{},
 			FCBSender{},
+			KestrelSender{},
 		)
 	})
 	return defaultRegistry

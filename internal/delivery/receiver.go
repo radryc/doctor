@@ -35,8 +35,14 @@ type Receiver struct {
 	Headers   map[string]string `json:"headers,omitempty" yaml:"headers,omitempty"`
 	Timeout   string            `json:"timeout,omitempty" yaml:"timeout,omitempty"`
 	Events    []string          `json:"events,omitempty" yaml:"events,omitempty"`
-	Format    map[string]string `json:"format,omitempty" yaml:"format,omitempty"`
-	Templates map[string]string `json:"templates,omitempty" yaml:"templates,omitempty"`
+	// Severities narrows this receiver to matching message severities. An
+	// empty list accepts every severity. Values are normalized: critical,
+	// fatal and page are one bucket; warning/warn/major another; info/debug
+	// another. The special value "non-critical" matches anything that is not
+	// critical. See AcceptsSeverity.
+	Severities []string          `json:"severities,omitempty" yaml:"severities,omitempty"`
+	Format     map[string]string `json:"format,omitempty" yaml:"format,omitempty"`
+	Templates  map[string]string `json:"templates,omitempty" yaml:"templates,omitempty"`
 }
 
 // URLValue resolves the endpoint, preferring the environment variable when set.

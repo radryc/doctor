@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radryc/doctor/internal/delivery"
 	doctorstore "github.com/radryc/doctor/internal/store"
 )
 
@@ -34,9 +35,12 @@ type Service struct {
 	DefaultTenant   string
 	GuardianHMACKey []byte
 	DeliveryEnabled bool
-	Querier         Querier
-	Logger          *log.Logger
-	Now             func() time.Time
+	// KestrelEnabled enables the severity split where non-critical alerts are
+	// filed in Kestrel and only critical alerts are paged through FCB.
+	KestrelEnabled bool
+	Querier        Querier
+	Logger         *log.Logger
+	Now            func() time.Time
 	// UIBaseURL is the browser-facing Doctor origin. When set, every alert
 	// gains doctor.logs_url / doctor.traces_url / doctor.metrics_url
 	// annotations so notifications link straight to the telemetry views.
@@ -336,7 +340,7 @@ func (s *Service) buildOutbox(ctx context.Context, alert Alert) ([]OutboxRecord,
 	if err != nil {
 		return nil, err
 	}
-	names := matchingReceivers(cfg, alert)
+	names := applySeverityRouting(cfg, alert, matchingReceivers(cfg, alert), s.KestrelEnabled)
 	if len(names) == 0 {
 		return nil, nil
 	}
@@ -433,6 +437,86 @@ func matchingReceivers(cfg *PartitionRouting, alert Alert) []string {
 		return out
 	}
 	return nil
+}
+
+// applySeverityRouting enforces the Kestrel/FCB split when Kestrel is enabled:
+// non-critical alerts are recorded in Kestrel instead of paging the phone, and
+// kestrel receivers never receive critical alerts. Other channels keep their
+// normal routing.
+func applySeverityRouting(cfg *PartitionRouting, alert Alert, names []string, kestrelEnabled bool) []string {
+	if !kestrelEnabled || cfg == nil {
+		return names
+	}
+	receivers := make(map[string]Receiver, len(cfg.Receivers))
+	for _, receiver := range cfg.Receivers {
+		receivers[receiver.Name] = receiver
+	}
+	critical := delivery.IsCriticalSeverity(alert.Severity)
+	seen := make(map[string]struct{}, len(names)+1)
+	out := make([]string, 0, len(names)+1)
+	for _, name := range names {
+		receiver, ok := receivers[name]
+		if !ok {
+			if _, dup := seen[name]; !dup {
+				seen[name] = struct{}{}
+				out = append(out, name)
+			}
+			continue
+		}
+		if len(receiver.Severities) > 0 {
+			// An explicit filter wins over the transport default.
+			if receiver.AcceptsSeverity(alert.Severity) {
+				if _, dup := seen[name]; !dup {
+					seen[name] = struct{}{}
+					out = append(out, name)
+				}
+			}
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(receiver.Type)) {
+		case "kestrel":
+			if critical {
+				continue
+			}
+		case "fcb":
+			if !critical {
+				continue
+			}
+		}
+		if _, dup := seen[name]; !dup {
+			seen[name] = struct{}{}
+			out = append(out, name)
+		}
+	}
+	if !critical {
+		name := kestrelReceiverName(cfg)
+		if _, ok := seen[name]; !ok {
+			receiver, configured := receivers[name]
+			if !configured || len(receiver.Severities) == 0 || receiver.AcceptsSeverity(alert.Severity) {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
+// kestrelReceiverName returns the configured Kestrel receiver, or the
+// synthetic name used when Doctor is wired to Kestrel but the partition has no
+// explicit kestrel receiver yet.
+func kestrelReceiverName(cfg *PartitionRouting) string {
+	if cfg != nil {
+		for _, receiver := range cfg.Receivers {
+			if strings.EqualFold(strings.TrimSpace(receiver.Type), "kestrel") {
+				return receiver.Name
+			}
+		}
+		for _, receiver := range cfg.Receivers {
+			if receiver.Name == "kestrel" {
+				return "doctor-kestrel"
+			}
+		}
+	}
+	return "kestrel"
 }
 
 func filterKnownReceivers(names []string, known map[string]struct{}) []string {

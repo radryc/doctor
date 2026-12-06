@@ -77,10 +77,14 @@ source -> intake -> normalize -> fingerprint/state -> route
 - `delivery: native` means CloudWatch SNS or Alertmanager owns delivery;
   Sentinel imports and presents the alert only.
 - v1 channels: generic webhook, Slack, GoAlert, PagerDuty Events API v2,
-  Microsoft Teams, Zoom Team Chat, Android webhook receiver, and `fcb` (`fcm-bridge`). Incident
-  events are supported by `webhook`, `slack`, `teams`, `zoom`, `android`, and `fcb`; GoAlert and
-  PagerDuty receive alerts only. See [incidents.md](incidents.md) and
-  [receiver-plugins.md](receiver-plugins.md) for adding a channel.
+  Microsoft Teams, Zoom Team Chat, Android webhook receiver, `fcb` (`fcm-bridge`), and
+  `kestrel` (issue tracker). Incident events are supported by `webhook`, `slack`, `teams`,
+  `zoom`, `android`, `fcb`, and `kestrel`; GoAlert and PagerDuty receive alerts only.
+  See [incidents.md](incidents.md) and [receiver-plugins.md](receiver-plugins.md)
+  for adding a channel.
+- When Kestrel is enabled (`DOCTOR_SENTINEL_KESTREL_URL`), non-critical alerts
+  are filed in Kestrel instead of being paged, and `fcb` receivers only deliver
+  critical alerts. A receiver's `severities` list overrides this split.
 
 ## Alert authoring
 
@@ -440,6 +444,12 @@ DOCTOR_SENTINEL_FCB_WEBHOOK_SECRET=...
 DOCTOR_SENTINEL_FCB_ACK_SECRET=...
 DOCTOR_SENTINEL_FCB_DEFAULT_TOPIC=...
 DOCTOR_SENTINEL_DEFAULT_RECEIVER=fcb
+DOCTOR_SENTINEL_KESTREL_ENABLED=false
+DOCTOR_SENTINEL_KESTREL_URL=...
+DOCTOR_SENTINEL_KESTREL_TOKEN=...
+DOCTOR_SENTINEL_KESTREL_PROJECT=ops
+DOCTOR_SENTINEL_KESTREL_PRINCIPAL=doctor-sentinel
+DOCTOR_SENTINEL_KESTREL_TIMEOUT=10s
 ```
 
 MonoFS uses `DOCTOR_MONOFS_LOGENGINE_ADDR` and `DOCTOR_MONOFS_TOKEN`.

@@ -433,6 +433,16 @@ type SentinelConfig struct {
 	FCBAckSecret    string
 	FCBDefaultTopic string
 	FCBTimeout      time.Duration
+
+	// Kestrel configures the optional Kestrel issue tracker used for
+	// non-critical alerts. When enabled, Doctor files an issue instead of
+	// paging a phone; critical alerts still go through FCB/FCM.
+	KestrelEnabled   bool
+	KestrelBaseURL   string
+	KestrelToken     string
+	KestrelProject   string
+	KestrelPrincipal string
+	KestrelTimeout   time.Duration
 	// DefaultReceiver names the built-in FCB receiver used for partitions that
 	// have no stored routing document. It defaults to "fcb"; set it to an
 	// empty value to disable the built-in fallback, or to another name to
@@ -452,9 +462,16 @@ func LoadSentinel(service string) SentinelConfig {
 	}
 	fcbBackendURL := envString("DOCTOR_SENTINEL_FCB_BACKEND_URL", envString("DOCTOR_FCB_BACKEND_URL", ""))
 	fcbWebhookSecret := envString("DOCTOR_SENTINEL_FCB_WEBHOOK_SECRET", envString("DOCTOR_FCB_WEBHOOK_SECRET", ""))
+	kestrelURL := envString("DOCTOR_SENTINEL_KESTREL_URL", envString("DOCTOR_KESTREL_URL", ""))
+	fcbEnabled := envBool("DOCTOR_SENTINEL_FCB_ENABLED", envBool("DOCTOR_FCB_ENABLED", fcbBackendURL != ""))
+	kestrelEnabled := envBool("DOCTOR_SENTINEL_KESTREL_ENABLED", envBool("DOCTOR_KESTREL_ENABLED", kestrelURL != ""))
 	// Unlike other string settings, an explicitly empty default receiver is
-	// meaningful: it disables the built-in FCB fallback.
+	// meaningful: it disables the built-in fallback. When FCB is off and
+	// Kestrel is on, non-critical alerts should still have a default sink.
 	defaultReceiver := "fcb"
+	if kestrelEnabled && !fcbEnabled {
+		defaultReceiver = "kestrel"
+	}
 	if value, ok := os.LookupEnv("DOCTOR_SENTINEL_DEFAULT_RECEIVER"); ok {
 		defaultReceiver = strings.TrimSpace(value)
 	}
@@ -516,12 +533,19 @@ func LoadSentinel(service string) SentinelConfig {
 		GCPPartition:    envString("DOCTOR_SENTINEL_GCP_PARTITION", ""),
 		GCPPolicy:       envString("DOCTOR_SENTINEL_GCP_POLICY", ""),
 
-		FCBEnabled:       envBool("DOCTOR_SENTINEL_FCB_ENABLED", envBool("DOCTOR_FCB_ENABLED", fcbBackendURL != "")),
+		FCBEnabled:       fcbEnabled,
 		FCBBackendURL:    fcbBackendURL,
 		FCBWebhookSecret: fcbWebhookSecret,
 		FCBAckSecret:     envString("DOCTOR_SENTINEL_FCB_ACK_SECRET", envString("DOCTOR_FCB_ACK_SECRET", fcbWebhookSecret)),
 		FCBDefaultTopic:  envString("DOCTOR_SENTINEL_FCB_DEFAULT_TOPIC", envString("DOCTOR_FCB_DEFAULT_TOPIC", "")),
 		FCBTimeout:       envDuration("DOCTOR_SENTINEL_FCB_TIMEOUT", envDuration("DOCTOR_FCB_TIMEOUT", 10*time.Second)),
+
+		KestrelEnabled:   kestrelEnabled,
+		KestrelBaseURL:   kestrelURL,
+		KestrelToken:     envString("DOCTOR_SENTINEL_KESTREL_TOKEN", envString("DOCTOR_KESTREL_TOKEN", "")),
+		KestrelProject:   envString("DOCTOR_SENTINEL_KESTREL_PROJECT", envString("DOCTOR_KESTREL_PROJECT", "ops")),
+		KestrelPrincipal: envString("DOCTOR_SENTINEL_KESTREL_PRINCIPAL", envString("DOCTOR_KESTREL_PRINCIPAL", "doctor")),
+		KestrelTimeout:   envDuration("DOCTOR_SENTINEL_KESTREL_TIMEOUT", envDuration("DOCTOR_KESTREL_TIMEOUT", 10*time.Second)),
 		DefaultReceiver:  defaultReceiver,
 	}
 }
