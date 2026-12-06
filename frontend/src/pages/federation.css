@@ -445,31 +445,31 @@
   align-items: center;
   padding: 1px 7px;
   border-radius: 999px;
-  border: 1px solid var(--border, #2b3442);
+  border: 1px solid var(--ui-border);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--text-muted, #8b98a9);
-  background: var(--surface-2, #141a22);
+  color: var(--ui-faint);
+  background: var(--ui-elevated);
 }
 
 .fed-provider--gcp {
-  color: #7cc4ff;
-  border-color: rgba(124, 196, 255, 0.35);
-  background: rgba(124, 196, 255, 0.08);
+  color: var(--ui-accent);
+  border-color: color-mix(in oklab, var(--ui-accent) 35%, transparent);
+  background: color-mix(in oklab, var(--ui-accent) 8%, transparent);
 }
 
 .fed-provider--aws {
-  color: #ffb86b;
-  border-color: rgba(255, 184, 107, 0.35);
-  background: rgba(255, 184, 107, 0.08);
+  color: var(--ui-amber);
+  border-color: color-mix(in oklab, var(--ui-amber) 35%, transparent);
+  background: color-mix(in oklab, var(--ui-amber) 8%, transparent);
 }
 
 .fed-provider--kubernetes {
-  color: #9d8cff;
-  border-color: rgba(157, 140, 255, 0.35);
-  background: rgba(157, 140, 255, 0.08);
+  color: var(--ui-secondary);
+  border-color: color-mix(in oklab, var(--ui-secondary) 35%, transparent);
+  background: color-mix(in oklab, var(--ui-secondary) 8%, transparent);
 }
 
 .fed-endpoints {
@@ -488,14 +488,14 @@
 .fed-endpoints__header p {
   margin: 4px 0 0;
   font-size: 12px;
-  color: var(--text-muted, #8b98a9);
+  color: var(--ui-faint);
 }
 
 .fed-endpoints__table {
-  border: 1px solid var(--border, #2b3442);
+  border: 1px solid var(--ui-border);
   border-radius: 8px;
   overflow: hidden;
-  background: var(--surface-1, #0f141b);
+  background: var(--ui-panel);
 }
 
 .fed-endpoints__head,
@@ -509,15 +509,15 @@
 }
 
 .fed-endpoints__head {
-  background: var(--surface-2, #141a22);
-  color: var(--text-muted, #8b98a9);
+  background: var(--ui-elevated);
+  color: var(--ui-faint);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .fed-endpoints__row {
-  border-top: 1px solid var(--border, #2b3442);
+  border-top: 1px solid var(--ui-border);
 }
 
 .fed-endpoints__row > span {
