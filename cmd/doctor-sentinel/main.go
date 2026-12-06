@@ -79,7 +79,7 @@ func main() {
 	// receiver so the mobile app receives alerts out of the box. Stored
 	// routing and DOCTOR_SENTINEL_DEFAULT_RECEIVER (empty disables) override it.
 	store.DefaultReceiver = cfg.DefaultReceiver
-	if store.DefaultReceiver != "" && !cfg.FCBEnabled {
+	if store.DefaultReceiver == alerting.DefaultFCBReceiverName && !cfg.FCBEnabled {
 		log.Printf("sentinel: ignoring built-in default receiver %q because the FCB backend is disabled (set DOCTOR_SENTINEL_DEFAULT_RECEIVER= to silence this)", store.DefaultReceiver)
 		store.DefaultReceiver = ""
 	}
@@ -89,6 +89,7 @@ func main() {
 		DefaultTenant:   cfg.DefaultTenant,
 		GuardianHMACKey: []byte(cfg.GuardianHMACSecret),
 		DeliveryEnabled: cfg.DeliveryEnabled,
+		KestrelEnabled:  cfg.KestrelEnabled,
 		Logger:          log.Default(),
 		UIBaseURL:       cfg.UIBaseURL,
 		Wake: func() {
@@ -178,6 +179,14 @@ func main() {
 			DefaultTopic:  cfg.FCBDefaultTopic,
 			Timeout:       cfg.FCBTimeout,
 		},
+		Kestrel: delivery.KestrelConfig{
+			Enabled:   cfg.KestrelEnabled,
+			BaseURL:   cfg.KestrelBaseURL,
+			Token:     cfg.KestrelToken,
+			Project:   cfg.KestrelProject,
+			Principal: cfg.KestrelPrincipal,
+			Timeout:   cfg.KestrelTimeout,
+		},
 	}
 	if cfg.DeliveryEnabled {
 		go dispatcher.Run(ctx)
@@ -187,6 +196,13 @@ func main() {
 			log.Printf("sentinel fcb notifications enabled but DOCTOR_SENTINEL_FCB_BACKEND_URL is empty; fcb receivers without urlEnv will fail")
 		} else {
 			log.Printf("sentinel fcb notifications enabled: %s", cfg.FCBBackendURL)
+		}
+	}
+	if cfg.KestrelEnabled {
+		if cfg.KestrelBaseURL == "" {
+			log.Printf("sentinel kestrel integration enabled but DOCTOR_SENTINEL_KESTREL_URL is empty; kestrel receivers without urlEnv will fail")
+		} else {
+			log.Printf("sentinel kestrel integration enabled: %s project=%s (non-critical alerts only)", cfg.KestrelBaseURL, cfg.KestrelProject)
 		}
 	}
 

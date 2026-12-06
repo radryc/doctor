@@ -14,7 +14,7 @@ A receiver is an HTTP endpoint that accepts a JSON `Alert` document, verifies
 its signature, and returns `2xx`. Incident-capable receivers receive
 `doctor.incident/v1` events through the same endpoint and signature scheme.
 
-Doctor ships eight built-in receiver types (`webhook`, `slack`, `goalert`, `pagerduty`, `teams`, `zoom`, `android`, `fcb`); the primary alert-webhook and push transports are:
+Doctor ships nine built-in receiver types (`webhook`, `slack`, `goalert`, `pagerduty`, `teams`, `zoom`, `android`, `fcb`, `kestrel`); the primary alert-webhook and push transports are:
 
 | `type` | Behaviour |
 |---|---|
@@ -23,6 +23,7 @@ Doctor ships eight built-in receiver types (`webhook`, `slack`, `goalert`, `page
 | `goalert` | form-encoded GoAlert generic webhook |
 | `pagerduty` | PagerDuty Events v2 |
 | `fcb` | `doctor.android/v1` to an `fcm-bridge`; `target` names the FCM topic, and device acks return through `/v1/alerts/intake/fcb/ack` |
+| `kestrel` | Creates an issue in a Kestrel project; `target` is the project key. Used for non-critical alerts when `DOCTOR_SENTINEL_KESTREL_URL` is set. |
 
 For a custom protocol, use `type: webhook` and translate on your side. If you
 own the Sentinel code and need a native transport, see §9.
@@ -81,6 +82,7 @@ Content-Type: application/json
 | `target` | string | no | Transport-specific destination; for `fcb` an FCM topic or FCB target. Empty uses the backend default. |
 | `secretEnv` | string | recommended | **Name of an env var** in the Sentinel process holding the shared secret |
 | `headers` | map[string]string | no | Static request headers |
+| `severities` | []string | no | Severity filter (`critical`, `warning`, `info`, `non-critical`); empty accepts all |
 | `description` | string | no | Documentation only |
 | `timeout` | string | no | Reserved. Currently ignored; the dispatcher timeout applies (§7) |
 
@@ -104,6 +106,11 @@ When a partition has no routing document, Sentinel supplies a built-in `fcb`
 receiver and sets `defaultReceiver` to it (configurable with
 `DOCTOR_SENTINEL_DEFAULT_RECEIVER`; empty disables it). That fallback is only
 installed when the FCB backend is enabled.
+
+When the Kestrel integration is enabled, Sentinel applies one additional route
+after precedence is resolved: non-critical alerts are sent to a `kestrel`
+receiver instead of an `fcb` receiver, and `kestrel` receivers never receive
+critical alerts. Set `severities` on a receiver to override that default.
 
 ---
 

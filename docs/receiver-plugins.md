@@ -21,6 +21,7 @@ internal/delivery/
   pagerduty.go
   android.go      worked example for an app/bridge receiver
   fcb.go          first-class fcm-bridge / FCM topic receiver
+  kestrel.go      Kestrel issue tracker (non-critical alerts)
 ```
 
 ## Interface
@@ -44,6 +45,16 @@ type Sender interface {
 `Message` exposes ordered `Fields`, `Sections`, status/severity/owner, a deep
 link, and the original alert payload (`Raw`, `Alert`) for alert-specific
 transports. Generic sends should use `message.AsEvent()`.
+
+Every receiver also accepts an optional severity filter:
+
+```yaml
+severities: [critical]       # or [warning, info], [non-critical], ...
+```
+
+An empty list accepts every severity. `non-critical` matches anything that is
+not in the critical bucket (`critical`, `fatal`, `page`). The bucket names are
+case-insensitive and `warn`/`major` map to `warning`.
 
 ## Adding a receiver
 
@@ -228,6 +239,58 @@ app receives alerts out of the box. Override the name with
 `DOCTOR_SENTINEL_DEFAULT_RECEIVER`, or set it to an empty value to disable the
 built-in fallback. The default is only installed when `FCB_ENABLED` is true;
 saved routing always takes precedence.
+
+## Kestrel receiver
+
+`type: kestrel` files a Doctor alert or incident as a Kestrel issue instead of
+paging a phone. This is the default sink for **non-critical** alerts; critical
+alerts keep going to `fcb`/FCM.
+
+```yaml
+receivers:
+  - name: kestrel
+    type: kestrel
+    target: ops              # Kestrel project key
+    severities: [non-critical]
+
+  - name: mobile
+    type: fcb
+    target: doctor-partition-payments
+    severities: [critical]
+```
+
+Configure the backend once in `doctor-sentinel`:
+
+```bash
+DOCTOR_SENTINEL_DELIVERY_ENABLED=true
+DOCTOR_SENTINEL_KESTREL_URL=http://k8s-svc-compute-k8s-main-kestrel-kestrel-kestrel.kestrel.svc.cluster.local:8080
+DOCTOR_SENTINEL_KESTREL_TOKEN=<Kestrel API token>
+DOCTOR_SENTINEL_KESTREL_PROJECT=ops
+DOCTOR_SENTINEL_KESTREL_PRINCIPAL=doctor-sentinel
+DOCTOR_SENTINEL_KESTREL_TIMEOUT=10s
+DOCTOR_SENTINEL_WEBHOOK_ALLOW_PRIVATE=true
+```
+
+- `DOCTOR_SENTINEL_KESTREL_ENABLED` defaults to `true` when the URL is set.
+  The shorter `DOCTOR_KESTREL_*` aliases are also accepted.
+- A receiver's `target` is the Kestrel project key. It defaults to
+  `DOCTOR_SENTINEL_KESTREL_PROJECT` (`ops`).
+- `url`/`urlEnv` and `secretEnv` may override the Sentinel-wide backend and
+  token. The token is sent as `Authorization: Bearer`; `X-Kestrel-Principal`
+  defaults to `DOCTOR_SENTINEL_KESTREL_PRINCIPAL` (`doctor-sentinel`).
+- Only open/firing events create an issue. Resolved events are not written
+  back, because Doctor does not store the Kestrel issue id on the alert.
+- The Sentinel `netguard` policy applies to the Kestrel URL. Set
+  `DOCTOR_SENTINEL_WEBHOOK_ALLOW_PRIVATE=true` when Kestrel is reached through
+  its in-cluster service name.
+- When Kestrel is enabled, existing `fcb` receivers are restricted to critical
+  alerts and `kestrel` receivers to non-critical alerts. Set `severities` on a
+  receiver to override that default.
+
+Kestrel must accept a machine token. In `KESTREL_AUTH_MODE=oidc`, set
+`KESTREL_API_TOKEN` on Kestrel and the same value as
+`DOCTOR_SENTINEL_KESTREL_TOKEN` in Sentinel. The token works alongside browser
+SSO and is accepted as `Authorization: Bearer`.
 
 ### Device acknowledgements
 

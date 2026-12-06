@@ -43,6 +43,10 @@ type Dispatcher struct {
 	URLPolicy *netguard.Policy
 	// FCB configures the optional fcm-bridge backend used by fcb receivers.
 	FCB delivery.FCBConfig
+	// Kestrel configures the optional Kestrel issue tracker. When enabled,
+	// non-critical alerts become Kestrel issues and only critical alerts are
+	// allowed through fcb/FCM.
+	Kestrel delivery.KestrelConfig
 	// Receivers overrides the process-wide receiver registry (tests/extensions).
 	Receivers *delivery.Registry
 
@@ -114,9 +118,19 @@ func (d *Dispatcher) DispatchOnce(ctx context.Context) error {
 		if err != nil {
 			return outboxRoutingEntry{}, err
 		}
-		entry := outboxRoutingEntry{cfg: cfg, receivers: make(map[string]Receiver, len(cfg.Receivers))}
+		entry := outboxRoutingEntry{cfg: cfg, receivers: make(map[string]Receiver, len(cfg.Receivers)+1)}
 		for _, receiver := range cfg.Receivers {
-			entry.receivers[receiver.Name] = receiver
+			entry.receivers[receiver.Name] = d.withSeverityDefaults(receiver)
+		}
+		if d.Kestrel.Enabled {
+			name := kestrelReceiverName(cfg)
+			if _, ok := entry.receivers[name]; !ok {
+				entry.receivers[name] = Receiver{
+					Name:       name,
+					Type:       "kestrel",
+					Severities: []string{"non-critical"},
+				}
+			}
 		}
 		actual, _ := routing.LoadOrStore(key, entry)
 		return actual.(outboxRoutingEntry), nil
@@ -255,7 +269,41 @@ func (d *Dispatcher) registry() *delivery.Registry {
 }
 
 func (d *Dispatcher) runtime() delivery.Runtime {
-	return delivery.Runtime{Client: d.Client, URLPolicy: d.URLPolicy, FCB: d.FCB}
+	return delivery.Runtime{Client: d.Client, URLPolicy: d.URLPolicy, FCB: d.FCB, Kestrel: d.Kestrel}
+}
+
+// withSeverityDefaults applies the transport policy implied by enabling
+// Kestrel. A receiver that lists severities explicitly keeps them; otherwise
+// fcb only pages for critical alerts and kestrel only records non-critical
+// ones.
+func (d *Dispatcher) withSeverityDefaults(receiver Receiver) Receiver {
+	if len(receiver.Severities) > 0 || !d.Kestrel.Enabled {
+		return receiver
+	}
+	switch strings.ToLower(strings.TrimSpace(receiver.Type)) {
+	case "fcb":
+		receiver.Severities = []string{"critical"}
+	case "kestrel":
+		receiver.Severities = []string{"non-critical"}
+	}
+	return receiver
+}
+
+func (d *Dispatcher) receiverAllows(receiver Receiver, severity string) bool {
+	if len(receiver.Severities) > 0 {
+		return receiver.AcceptsSeverity(severity)
+	}
+	if !d.Kestrel.Enabled {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(receiver.Type)) {
+	case "fcb":
+		return delivery.IsCriticalSeverity(severity)
+	case "kestrel":
+		return !delivery.IsCriticalSeverity(severity)
+	default:
+		return true
+	}
 }
 
 func (d *Dispatcher) send(ctx context.Context, receiver Receiver, alert Alert) error {
@@ -267,6 +315,10 @@ func (d *Dispatcher) sendEvent(ctx context.Context, receiver Receiver, event Eve
 }
 
 func (d *Dispatcher) sendMessage(ctx context.Context, receiver Receiver, message delivery.Message) error {
+	if !d.receiverAllows(receiver, message.Severity) {
+		d.logf("skip %s %s via %s: severity %q filtered", message.Kind, message.ID, receiver.Name, message.Severity)
+		return nil
+	}
 	return d.registry().Send(ctx, d.runtime(), receiver, message)
 }
 
