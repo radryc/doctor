@@ -8,8 +8,11 @@
     <script>
       (function () {
         try {
-          var theme = localStorage.getItem("strata.theme") || localStorage.getItem("doctor.theme");
-          if (!theme) theme = "system";
+          var theme = localStorage.getItem("strata.theme") ||
+            localStorage.getItem("doctor.theme") ||
+            localStorage.getItem("strata-theme");
+          var allowed = { system: 1, midnight: 1, daylight: 1, graphite: 1, ocean: 1, forest: 1 };
+          if (!allowed[theme]) theme = "system";
           var resolved = theme;
           if (theme === "system") {
             resolved = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
@@ -21,8 +24,8 @@
         } catch (e) { /* localStorage unavailable */ }
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-Cm-BGSzq.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-myn74PVk.css">
+    <script type="module" crossorigin src="/assets/index-Ch_oI6I3.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CzED-o9_.css">
   </head>
   <body>
     <div id="root"></div>

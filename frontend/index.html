@@ -8,8 +8,11 @@
     <script>
       (function () {
         try {
-          var theme = localStorage.getItem("strata.theme") || localStorage.getItem("doctor.theme");
-          if (!theme) theme = "system";
+          var theme = localStorage.getItem("strata.theme") ||
+            localStorage.getItem("doctor.theme") ||
+            localStorage.getItem("strata-theme");
+          var allowed = { system: 1, midnight: 1, daylight: 1, graphite: 1, ocean: 1, forest: 1 };
+          if (!allowed[theme]) theme = "system";
           var resolved = theme;
           if (theme === "system") {
             resolved = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches

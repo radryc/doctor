@@ -1,5 +1,8 @@
 export const THEME_KEY = "strata.theme";
 export const LEGACY_THEME_KEY = "doctor.theme";
+// Written by the landing page and the static demo before they standardised on
+// `strata.theme`. Read it so a theme chosen there survives into the real UI.
+export const LANDING_THEME_KEY = "strata-theme";
 
 export const THEMES = [
   { id: "system", label: "System" },
@@ -35,8 +38,17 @@ export function readStoredTheme(): Theme {
   try {
     const stored = localStorage.getItem(THEME_KEY);
     if (isTheme(stored)) return stored;
-    const legacy = localStorage.getItem(LEGACY_THEME_KEY);
-    if (isTheme(legacy) && legacy !== "system") return legacy;
+    for (const key of [LEGACY_THEME_KEY, LANDING_THEME_KEY]) {
+      const legacy = localStorage.getItem(key);
+      if (isTheme(legacy) && legacy !== "system") {
+        try {
+          localStorage.setItem(THEME_KEY, legacy);
+        } catch {
+          /* localStorage unavailable */
+        }
+        return legacy;
+      }
+    }
   } catch {
     /* localStorage unavailable */
   }
@@ -60,6 +72,29 @@ export function applyTheme(theme: Theme, persist = true): void {
       detail: { preference: next, resolved },
     })
   );
+}
+
+// Keep a mounted picker in sync when the preference changes elsewhere: another
+// tab, the demo shell, or a product surface embedding this UI.
+export function watchThemePreference(onChange: (theme: Theme) => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const sync = () => onChange(readStoredTheme());
+  const onStorage = (event: StorageEvent) => {
+    if (
+      !event.key ||
+      event.key === THEME_KEY ||
+      event.key === LEGACY_THEME_KEY ||
+      event.key === LANDING_THEME_KEY
+    ) {
+      sync();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("strata:themechange", sync);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("strata:themechange", sync);
+  };
 }
 
 let systemListenerAttached = false;

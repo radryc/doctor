@@ -4,6 +4,7 @@ import {
   applyTheme,
   readStoredTheme,
   watchSystemTheme,
+  watchThemePreference,
   type Theme,
 } from "../../lib/theme";
 
@@ -14,6 +15,14 @@ export default function ThemePicker() {
     applyTheme(theme);
     watchSystemTheme();
   }, [theme]);
+
+  useEffect(
+    () =>
+      watchThemePreference((next) => {
+        setTheme((previous) => (previous === next ? previous : next));
+      }),
+    []
+  );
 
   return (
     <label className="theme-picker" title="Color theme">
