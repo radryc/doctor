@@ -73,6 +73,7 @@ func setStrataTLSEnv(t *testing.T, mode string, p testPKI) {
 		"STRATA_TLS_REQUIRE_CLIENT_CERT",
 		"STRATA_TLS_ALLOWED_SPIFFE_IDS",
 		"STRATA_TLS_EXPECTED_SPIFFE_IDS",
+		"STRATA_TLS_PQC",
 	}
 	for _, key := range keys {
 		t.Setenv(key, "")
@@ -369,4 +370,28 @@ func caPool(t *testing.T, path string) *x509.CertPool {
 		t.Fatalf("no certificates in %s", path)
 	}
 	return pool
+}
+
+func TestServerTLSAppliesRequiredPQ(t *testing.T) {
+	p := generateTestPKI(t)
+	setStrataTLSEnv(t, "required", p)
+	t.Setenv("STRATA_TLS_PQC", "required")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverTLS, err := cfg.ServerTLS("", "")
+	if err != nil {
+		t.Fatalf("ServerTLS: %v", err)
+	}
+	if serverTLS == nil {
+		t.Fatal("expected TLS")
+	}
+	if serverTLS.MinVersion != tls.VersionTLS13 {
+		t.Fatalf("MinVersion = %x, want TLS 1.3", serverTLS.MinVersion)
+	}
+	if len(serverTLS.CurvePreferences) == 0 || serverTLS.CurvePreferences[0] != tls.X25519MLKEM768 {
+		t.Fatalf("CurvePreferences = %v", serverTLS.CurvePreferences)
+	}
 }

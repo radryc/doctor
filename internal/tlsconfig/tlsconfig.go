@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/radryc/monofs/pkg/pqtls"
 	"github.com/radryc/tlsx"
 )
 
@@ -78,10 +79,14 @@ func (c Config) ServerTLS(legacyCertFile, legacyKeyFile string) (*tls.Config, er
 		if legacyCertFile == "" || legacyKeyFile == "" {
 			return nil, errors.New("both the TLS certificate and key files are required")
 		}
-		return tlsx.NewServerTLSConfig(tlsx.ServerConfig{
+		cfg, err := tlsx.NewServerTLSConfig(tlsx.ServerConfig{
 			CertFile: legacyCertFile,
 			KeyFile:  legacyKeyFile,
 		})
+		if err != nil {
+			return nil, err
+		}
+		return ApplyPQ(cfg)
 	}
 
 	serverCfg := c.Env.ServerConfig()
@@ -96,7 +101,17 @@ func (c Config) ServerTLS(legacyCertFile, legacyKeyFile string) (*tls.Config, er
 		serverCfg.CAFile = ""
 		serverCfg.RequireClientCert = false
 	}
-	return tlsx.NewServerTLSConfig(serverCfg)
+	cfg, err := tlsx.NewServerTLSConfig(serverCfg)
+	if err != nil {
+		return nil, err
+	}
+	return ApplyPQ(cfg)
+}
+
+// ApplyPQ applies the shared STRATA_TLS_PQC policy to a TLS config built
+// directly from tlsx. Callers that use ServerTLS/ClientTLS do not need it.
+func ApplyPQ(cfg *tls.Config) (*tls.Config, error) {
+	return pqtls.Apply(cfg)
 }
 
 // ServerTLSHTTP builds the TLS configuration for an HTTP listener. Optional
@@ -125,7 +140,11 @@ func (c Config) ClientTLS() (*tls.Config, error) {
 		}
 		clientCfg.CAFile = ""
 	}
-	return tlsx.NewClientTLSConfig(clientCfg)
+	cfg, err := tlsx.NewClientTLSConfig(clientCfg)
+	if err != nil {
+		return nil, err
+	}
+	return ApplyPQ(cfg)
 }
 
 // Transport applies the client TLS configuration to an HTTP transport. When
