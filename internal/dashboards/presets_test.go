@@ -226,3 +226,87 @@ func TestServiceREDPresetActiveSeriesMatchesExactServices(t *testing.T) {
 	}
 	t.Fatal("red-active-series widget not found")
 }
+
+func TestMonoFSCommitPipelinePreset(t *testing.T) {
+	var preset DashboardDocument
+	for _, candidate := range builtInPresets() {
+		if candidate.ID == "preset-monofs-commit-pipeline" {
+			preset = candidate
+			break
+		}
+	}
+	if preset.ID == "" {
+		t.Fatal("preset-monofs-commit-pipeline not found")
+	}
+	if !preset.BuiltIn {
+		t.Fatal("commit pipeline preset must be built-in")
+	}
+
+	want := map[string]bool{
+		"sequencer-commit-rate":      false,
+		"sequencer-conflicts":        false,
+		"sequencer-wal-queue":        false,
+		"sequencer-tracked-versions": false,
+		"sequencer-wal-flush-p95":    false,
+		"sequencer-verify-p95":       false,
+		"sequencer-batch-size-p95":   false,
+		"sequencer-inflight":         false,
+		"sequencer-throughput":       false,
+		"sequencer-errors":           false,
+		"packer-queue":               false,
+		"packer-batches":             false,
+		"packer-failures":            false,
+		"packer-dropped":             false,
+		"packer-materialization-lag": false,
+		"packer-worker-queues":       false,
+		"sequencer-head-generation":  false,
+		"packer-enqueued":            false,
+	}
+	for _, widget := range preset.Layout {
+		if _, ok := want[widget.ID]; !ok {
+			continue
+		}
+		want[widget.ID] = true
+		for _, query := range widget.Queries {
+			if query.Datasource != DatasourcePrometheus {
+				continue
+			}
+			resolved := strings.ReplaceAll(query.Expr, "$__rate_interval", "5m")
+			if _, err := promparser.NewParser(promparser.Options{}).ParseExpr(resolved); err != nil {
+				t.Fatalf("%s query %q is not valid PromQL: %v", widget.ID, resolved, err)
+			}
+		}
+	}
+	for id, found := range want {
+		if !found {
+			t.Fatalf("preset-monofs-commit-pipeline missing %s", id)
+		}
+	}
+
+	// The panel set must cover both sequencer and packer metrics.
+	joined := ""
+	for _, widget := range preset.Layout {
+		for _, query := range widget.Queries {
+			joined += " " + query.Expr
+		}
+	}
+	for _, metric := range []string{
+		"monofs_sequencer_pushes_total",
+		"monofs_sequencer_conflicts_total",
+		"monofs_sequencer_wal_queue_depth",
+		"monofs_sequencer_wal_flush_seconds_bucket",
+		"monofs_sequencer_signature_verify_seconds_bucket",
+		"monofs_sequencer_tracked_versions",
+		"monofs_sequencer_head_generation",
+		"monofs_packer_queue_depth",
+		"monofs_packer_batches_applied_total",
+		"monofs_packer_batches_failed_total",
+		"monofs_packer_commits_dropped_total",
+		"monofs_packer_materialized_generation",
+		"monofs_packer_worker_queue_depth",
+	} {
+		if !strings.Contains(joined, metric) {
+			t.Fatalf("preset-monofs-commit-pipeline does not query %s", metric)
+		}
+	}
+}

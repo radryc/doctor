@@ -23,6 +23,7 @@ services:
       - ./.tls/doctor-ingest:/var/run/secrets/strata-tls:ro
     environment:
       STRATA_TLS_MODE: required
+      STRATA_TLS_PQC: preferred
       STRATA_TLS_REQUIRE_CLIENT_CERT: "true"
       STRATA_TLS_ALLOWED_SPIFFE_IDS: >-
         spiffe://strata.local/ns/doctor/sa/doctor-query,
@@ -33,6 +34,7 @@ services:
       - ./.tls/doctor-query:/var/run/secrets/strata-tls:ro
     environment:
       STRATA_TLS_MODE: required
+      STRATA_TLS_PQC: preferred
       STRATA_TLS_REQUIRE_CLIENT_CERT: "true"
       # Outbound calls are upgraded to https:// in required mode. Keep the
       # explicit scheme so the intent is obvious in `docker compose config`.
@@ -47,6 +49,7 @@ services:
       - ./.tls/doctor-rules:/var/run/secrets/strata-tls:ro
     environment:
       STRATA_TLS_MODE: required
+      STRATA_TLS_PQC: preferred
       STRATA_TLS_REQUIRE_CLIENT_CERT: "true"
       DOCTOR_RULES_QUERY_URL: https://doctor-query:18080
 
@@ -55,5 +58,6 @@ services:
       - ./.tls/doctor-sentinel:/var/run/secrets/strata-tls:ro
     environment:
       STRATA_TLS_MODE: required
+      STRATA_TLS_PQC: preferred
       STRATA_TLS_REQUIRE_CLIENT_CERT: "true"
       DOCTOR_SENTINEL_QUERY_URL: https://doctor-query:18080
