@@ -1,0 +1,251 @@
+// Package status implements the status-page component model and state
+// derivation used by doctor-status.
+package status
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// State is a public component state.
+type State string
+
+const (
+	StateOperational   State = "operational"
+	StateDegraded      State = "degraded_performance"
+	StatePartialOutage State = "partial_outage"
+	StateMajorOutage   State = "major_outage"
+	StateMaintenance   State = "maintenance"
+	StateUnknown       State = "unknown"
+)
+
+var stateRanks = map[State]int{
+	StateOperational:   0,
+	StateMaintenance:   0,
+	StateUnknown:       1,
+	StateDegraded:      1,
+	StatePartialOutage: 2,
+	StateMajorOutage:   3,
+}
+
+// Valid reports whether the state is recognized.
+func (s State) Valid() bool {
+	_, ok := stateRanks[s]
+	return ok
+}
+
+func (s State) rank() int { return stateRanks[s] }
+
+// Page is one status page.
+type Page struct {
+	Version    int         `json:"version" yaml:"version"`
+	ID         string      `json:"id" yaml:"id"`
+	Name       string      `json:"name" yaml:"name"`
+	Tenant     string      `json:"tenant,omitempty" yaml:"tenant,omitempty"`
+	Visibility string      `json:"visibility,omitempty" yaml:"visibility,omitempty"` // public|internal
+	Domain     string      `json:"domain,omitempty" yaml:"domain,omitempty"`
+	Components []Component `json:"components" yaml:"components"`
+	CreatedAt  time.Time   `json:"createdAt,omitempty" yaml:"createdAt,omitempty"`
+	UpdatedAt  time.Time   `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+}
+
+// Component is one public status component.
+type Component struct {
+	ID           string   `json:"id" yaml:"id"`
+	Name         string   `json:"name" yaml:"name"`
+	Group        string   `json:"group,omitempty" yaml:"group,omitempty"`
+	Sources      []Source `json:"sources" yaml:"sources"`
+	DegradeAfter string   `json:"degradeAfter,omitempty" yaml:"degradeAfter,omitempty"`
+	RecoverAfter string   `json:"recoverAfter,omitempty" yaml:"recoverAfter,omitempty"`
+	StaleAfter   string   `json:"staleAfter,omitempty" yaml:"staleAfter,omitempty"`
+	ShowUptime   bool     `json:"showUptime,omitempty" yaml:"showUptime,omitempty"`
+	ShowLatency  bool     `json:"showLatency,omitempty" yaml:"showLatency,omitempty"`
+}
+
+// Source maps one observed signal to public states.
+type Source struct {
+	Kind      string           `json:"kind" yaml:"kind"` // partition|probe|slo
+	Partition string           `json:"partition,omitempty" yaml:"partition,omitempty"`
+	Probe     string           `json:"probe,omitempty" yaml:"probe,omitempty"`
+	SLO       string           `json:"slo,omitempty" yaml:"slo,omitempty"`
+	Mapping   map[string]State `json:"mapping,omitempty" yaml:"mapping,omitempty"`
+}
+
+// Maintenance is a scheduled maintenance window.
+type Maintenance struct {
+	Version     int       `json:"version" yaml:"version"`
+	ID          string    `json:"id" yaml:"id"`
+	Tenant      string    `json:"tenant,omitempty" yaml:"tenant,omitempty"`
+	Page        string    `json:"page" yaml:"page"`
+	Components  []string  `json:"components,omitempty" yaml:"components,omitempty"`
+	From        time.Time `json:"from" yaml:"from"`
+	To          time.Time `json:"to" yaml:"to"`
+	Description string    `json:"description,omitempty" yaml:"description,omitempty"`
+}
+
+// UpdateStatus is the lifecycle status of a manual incident update.
+type UpdateStatus string
+
+const (
+	UpdateInvestigating UpdateStatus = "investigating"
+	UpdateIdentified    UpdateStatus = "identified"
+	UpdateMonitoring    UpdateStatus = "monitoring"
+	UpdateResolved      UpdateStatus = "resolved"
+)
+
+// Valid reports whether the update status is recognized.
+func (s UpdateStatus) Valid() bool {
+	switch s {
+	case UpdateInvestigating, UpdateIdentified, UpdateMonitoring, UpdateResolved:
+		return true
+	}
+	return false
+}
+
+// Update is one published incident update.
+type Update struct {
+	Version    int          `json:"version" yaml:"version"`
+	ID         string       `json:"id" yaml:"id"`
+	Tenant     string       `json:"tenant,omitempty" yaml:"tenant,omitempty"`
+	Page       string       `json:"page" yaml:"page"`
+	Incident   string       `json:"incident,omitempty" yaml:"incident,omitempty"`
+	Status     UpdateStatus `json:"status" yaml:"status"`
+	Components []string     `json:"components,omitempty" yaml:"components,omitempty"`
+	Body       string       `json:"body" yaml:"body"`
+	PublishAt  time.Time    `json:"publishAt" yaml:"publishAt"`
+	Author     string       `json:"author,omitempty" yaml:"author,omitempty"`
+	Published  bool         `json:"published" yaml:"published"`
+}
+
+// Normalize applies defaults to a page.
+func (p *Page) Normalize() {
+	if p.Version == 0 {
+		p.Version = 1
+	}
+	if p.Visibility == "" {
+		p.Visibility = "internal"
+	}
+}
+
+// Validate checks a page.
+func (p *Page) Validate() error {
+	p.Normalize()
+	if strings.TrimSpace(p.ID) == "" {
+		return fmt.Errorf("status: page id is required")
+	}
+	if p.Visibility != "public" && p.Visibility != "internal" {
+		return fmt.Errorf("status: invalid visibility %q (public|internal)", p.Visibility)
+	}
+	if len(p.Components) == 0 {
+		return fmt.Errorf("status: page %q requires at least one component", p.ID)
+	}
+	seen := map[string]struct{}{}
+	for i := range p.Components {
+		c := &p.Components[i]
+		if err := c.Validate(); err != nil {
+			return fmt.Errorf("status: component[%d]: %w", i, err)
+		}
+		if _, ok := seen[c.ID]; ok {
+			return fmt.Errorf("status: duplicate component %q", c.ID)
+		}
+		seen[c.ID] = struct{}{}
+	}
+	return nil
+}
+
+// Validate checks a component.
+func (c *Component) Validate() error {
+	if strings.TrimSpace(c.ID) == "" {
+		return fmt.Errorf("component id is required")
+	}
+	if strings.TrimSpace(c.Name) == "" {
+		return fmt.Errorf("component %q name is required", c.ID)
+	}
+	if len(c.Sources) == 0 {
+		return fmt.Errorf("component %q requires at least one source", c.ID)
+	}
+	for _, s := range c.Sources {
+		if err := s.Validate(); err != nil {
+			return fmt.Errorf("component %q: %w", c.ID, err)
+		}
+	}
+	return nil
+}
+
+// Validate checks a source.
+func (s *Source) Validate() error {
+	switch s.Kind {
+	case "partition":
+		if strings.TrimSpace(s.Partition) == "" {
+			return fmt.Errorf("partition source requires a partition")
+		}
+	case "probe":
+		if strings.TrimSpace(s.Probe) == "" {
+			return fmt.Errorf("probe source requires a probe")
+		}
+	case "slo":
+		if strings.TrimSpace(s.SLO) == "" {
+			return fmt.Errorf("slo source requires an slo")
+		}
+	default:
+		return fmt.Errorf("invalid source kind %q (partition|probe|slo)", s.Kind)
+	}
+	for key, state := range s.Mapping {
+		if !state.Valid() {
+			return fmt.Errorf("source mapping %q has invalid state %q", key, state)
+		}
+	}
+	return nil
+}
+
+// Validate checks a maintenance window.
+func (m *Maintenance) Validate() error {
+	if strings.TrimSpace(m.ID) == "" {
+		return fmt.Errorf("status: maintenance id is required")
+	}
+	if strings.TrimSpace(m.Page) == "" {
+		return fmt.Errorf("status: maintenance %q requires a page", m.ID)
+	}
+	if !m.To.After(m.From) {
+		return fmt.Errorf("status: maintenance %q window is empty", m.ID)
+	}
+	return nil
+}
+
+// Validate checks a status update.
+func (u *Update) Validate() error {
+	if strings.TrimSpace(u.ID) == "" {
+		return fmt.Errorf("status: update id is required")
+	}
+	if strings.TrimSpace(u.Page) == "" {
+		return fmt.Errorf("status: update %q requires a page", u.ID)
+	}
+	if !u.Status.Valid() {
+		return fmt.Errorf("status: update %q has invalid status %q", u.ID, u.Status)
+	}
+	if strings.TrimSpace(u.Body) == "" {
+		return fmt.Errorf("status: update %q requires a body", u.ID)
+	}
+	return nil
+}
+
+func parseDur(raw string, fallback time.Duration) time.Duration {
+	if strings.TrimSpace(raw) == "" {
+		return fallback
+	}
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil || d < 0 {
+		return fallback
+	}
+	return d
+}
+
+// DegradeDelay returns the hysteresis delay before a worse state publishes.
+func (c Component) DegradeDelay() time.Duration { return parseDur(c.DegradeAfter, 2*time.Minute) }
+
+// RecoverDelay returns the hysteresis delay before a healthier state publishes.
+func (c Component) RecoverDelay() time.Duration { return parseDur(c.RecoverAfter, 5*time.Minute) }
+
+// StaleDelay returns the staleness threshold.
+func (c Component) StaleDelay() time.Duration { return parseDur(c.StaleAfter, 5*time.Minute) }

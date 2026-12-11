@@ -622,6 +622,41 @@ func LoadOnCall(service string) OnCallConfig {
 	}
 }
 
+// StatusConfig holds doctor-status settings (P0-02).
+type StatusConfig struct {
+	Enabled        bool
+	HTTPAddr       string
+	StoreRoot      string
+	DefaultTenant  string
+	MonoFSAddr     string
+	MonoFSToken    string
+	MonoFSClientID string
+	ServiceToken   string
+	AuthRequire    bool
+	TLSCertFile    string
+	TLSKeyFile     string
+	// Public gates whether public-visibility pages are served.
+	Public bool
+}
+
+// LoadStatus loads the doctor-status configuration from the environment.
+func LoadStatus(service string) StatusConfig {
+	return StatusConfig{
+		Enabled:        envBool("DOCTOR_STATUS_ENABLED", false),
+		HTTPAddr:       envString("DOCTOR_STATUS_HTTP_ADDR", ":18084"),
+		StoreRoot:      envString("DOCTOR_STATUS_STORE_ROOT", "/doctor/v1/status"),
+		DefaultTenant:  envString("DOCTOR_STATUS_DEFAULT_TENANT", envString("DOCTOR_DEFAULT_TENANT", "default")),
+		MonoFSAddr:     envString("DOCTOR_STATUS_MONOFS_ADDR", envString("DOCTOR_MONOFS_LOGENGINE_ADDR", "")),
+		MonoFSToken:    envString("DOCTOR_STATUS_MONOFS_TOKEN", envString("DOCTOR_MONOFS_TOKEN", "")),
+		MonoFSClientID: envString("DOCTOR_STATUS_MONOFS_CLIENT_ID", "doctor-status"),
+		ServiceToken:   envString("DOCTOR_STATUS_SERVICE_TOKEN", ""),
+		AuthRequire:    envBool("DOCTOR_STATUS_AUTH_REQUIRE", envString("DOCTOR_STATUS_SERVICE_TOKEN", "") != ""),
+		TLSCertFile:    envString("DOCTOR_TLS_CERT_FILE", ""),
+		TLSKeyFile:     envString("DOCTOR_TLS_KEY_FILE", ""),
+		Public:         envBool("DOCTOR_STATUS_PUBLIC", false),
+	}
+}
+
 func LoadIngest(service string) (IngestConfig, error) {
 	cfg := IngestConfig{
 		DefaultTenant:        envString("DOCTOR_DEFAULT_TENANT", "default"),
