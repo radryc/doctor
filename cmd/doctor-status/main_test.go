@@ -1,0 +1,171 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/radryc/doctor/internal/alerting"
+	"github.com/radryc/doctor/internal/config"
+	"github.com/radryc/doctor/internal/status"
+)
+
+func statusTestServer(t *testing.T) (*server, *status.Store, time.Time) {
+	t.Helper()
+	store := status.NewStore(alerting.NewMemoryStore(), "tok", "")
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	srv := &server{
+		cfg:   config.StatusConfig{Public: true, DefaultTenant: "default"},
+		store: store,
+		now:   func() time.Time { return now },
+	}
+	page := status.Page{
+		ID: "public", Name: "Public status", Tenant: "default", Visibility: "public",
+		Components: []status.Component{{
+			ID: "api", Name: "Public API",
+			Sources: []status.Source{{Kind: "partition", Partition: "api"}},
+		}},
+	}
+	if err := store.PutPage(context.Background(), page, "absent"); err != nil {
+		t.Fatalf("put page: %v", err)
+	}
+	updates := []status.Update{
+		{ID: "old", Tenant: "default", Page: "public", Status: status.UpdateInvestigating, Body: "looking", Published: true, PublishAt: now.Add(-10 * time.Minute)},
+		{ID: "new", Tenant: "default", Page: "public", Status: status.UpdateMonitoring, Body: "recovering", Published: true, PublishAt: now.Add(-time.Minute)},
+		{ID: "draft", Tenant: "default", Page: "public", Status: status.UpdateIdentified, Body: "secret draft", Published: false, PublishAt: now.Add(-time.Minute)},
+		{ID: "future", Tenant: "default", Page: "public", Status: status.UpdateMonitoring, Body: "scheduled", Published: true, PublishAt: now.Add(time.Hour)},
+	}
+	for _, update := range updates {
+		if err := store.PutUpdate(context.Background(), update); err != nil {
+			t.Fatalf("put update %s: %v", update.ID, err)
+		}
+	}
+	return srv, store, now
+}
+
+func statusRequest(t *testing.T, srv *server, method, path string, body any, headers map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	var reader *bytes.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader = bytes.NewReader(data)
+	} else {
+		reader = bytes.NewReader(nil)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+	rec := httptest.NewRecorder()
+	srv.handler().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestStatusJSONCacheAndVisibility(t *testing.T) {
+	srv, _, _ := statusTestServer(t)
+	rec := statusRequest(t, srv, http.MethodGet, "/status.json", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status.json = %d %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "public") {
+		t.Fatalf("cache-control = %q", got)
+	}
+	etag := rec.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("missing ETag")
+	}
+	rec = statusRequest(t, srv, http.MethodGet, "/status.json", nil, map[string]string{"If-None-Match": etag})
+	if rec.Code != http.StatusNotModified {
+		t.Fatalf("conditional GET = %d", rec.Code)
+	}
+
+	srv.cfg.Public = false
+	rec = statusRequest(t, srv, http.MethodGet, "/status/public", nil, nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("public page with DOCTOR_STATUS_PUBLIC=false = %d", rec.Code)
+	}
+	rec = statusRequest(t, srv, http.MethodGet, "/status/missing", nil, nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing page = %d", rec.Code)
+	}
+}
+
+func TestStatusIncidentsOnlyPublished(t *testing.T) {
+	srv, _, _ := statusTestServer(t)
+	rec := statusRequest(t, srv, http.MethodGet, "/status/public/incidents", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("incidents = %d %s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Page      string       `json:"page"`
+		Incidents []updateView `json:"incidents"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Page != "public" || len(body.Incidents) != 2 {
+		t.Fatalf("incidents = %+v", body)
+	}
+	if body.Incidents[0].ID != "new" || body.Incidents[1].ID != "old" {
+		t.Fatalf("incident order = %+v", body.Incidents)
+	}
+	if strings.Contains(rec.Body.String(), "secret draft") || strings.Contains(rec.Body.String(), "scheduled") {
+		t.Fatalf("unpublished/future update leaked: %s", rec.Body.String())
+	}
+}
+
+func TestStatusFeed(t *testing.T) {
+	srv, _, _ := statusTestServer(t)
+	rec := statusRequest(t, srv, http.MethodGet, "/status/public/feed.xml", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("feed = %d %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Content-Type"); !strings.Contains(got, "rss") {
+		t.Fatalf("content-type = %q", got)
+	}
+	if !strings.Contains(rec.Body.String(), "recovering") || strings.Contains(rec.Body.String(), "secret draft") {
+		t.Fatalf("feed body = %s", rec.Body.String())
+	}
+}
+
+func TestStatusManualUpdatePublish(t *testing.T) {
+	srv, _, _ := statusTestServer(t)
+	rec := statusRequest(t, srv, http.MethodPost, "/status/public/updates", map[string]any{
+		"status": "investigating", "body": "investigating a regression", "incident": "inc-1",
+	}, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create update = %d %s", rec.Code, rec.Body.String())
+	}
+	var created updateView
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.Published {
+		t.Fatal("new update should be a draft")
+	}
+	// The draft must not appear publicly.
+	rec = statusRequest(t, srv, http.MethodGet, "/status/public/incidents", nil, nil)
+	if strings.Contains(rec.Body.String(), "investigating a regression") {
+		t.Fatal("draft leaked into incidents")
+	}
+	rec = statusRequest(t, srv, http.MethodPost, "/status/public/updates/"+created.ID+"/publish", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("publish = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = statusRequest(t, srv, http.MethodGet, "/status/public/incidents", nil, nil)
+	if !strings.Contains(rec.Body.String(), "investigating a regression") {
+		t.Fatalf("published update missing: %s", rec.Body.String())
+	}
+	rec = statusRequest(t, srv, http.MethodPost, "/status/public/updates/missing/publish", nil, nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("publish missing = %d", rec.Code)
+	}
+}

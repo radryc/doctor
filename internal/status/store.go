@@ -226,6 +226,27 @@ func (s *Store) ListUpdates(ctx context.Context, tenant, page string) ([]Update,
 	return out, nil
 }
 
+// GetUpdate loads one update and its version token.
+func (s *Store) GetUpdate(ctx context.Context, tenant, page, id string) (*Update, string, error) {
+	path := s.updatePath(tenant, page, id)
+	version := s.latestVersion(ctx, path)
+	if version == "absent" {
+		return nil, "absent", nil
+	}
+	data, err := s.Files.ReadFile(ctx, path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, "absent", nil
+		}
+		return nil, "", err
+	}
+	var u Update
+	if err := yaml.Unmarshal(data, &u); err != nil {
+		return nil, "", fmt.Errorf("status: decode update: %w", err)
+	}
+	return &u, version, nil
+}
+
 // PutUpdate creates or replaces an update.
 func (s *Store) PutUpdate(ctx context.Context, u Update) error {
 	if err := u.Validate(); err != nil {
