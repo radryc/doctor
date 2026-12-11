@@ -59,3 +59,26 @@ spec:
         interval: 30s
         timeout: 3s
         retries: 2
+
+    - type: Compute
+      name: doctor-oncall
+      properties:
+        image: strata/doctor-oncall:dev
+        imagePullPolicy: IfNotPresent
+        observeExisting: true
+        ports:
+          - name: http
+            containerPort: 18083
+            servicePort: 18083
+
+    - type: Probe
+      name: doctor-oncall-health
+      dependsOn:
+        - doctor-oncall
+      properties:
+        target: doctor-oncall
+        type: http
+        url: http://doctor-oncall.strata.svc.cluster.local:18083/healthz
+        interval: 30s
+        timeout: 3s
+        retries: 2
