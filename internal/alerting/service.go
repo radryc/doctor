@@ -39,8 +39,10 @@ type Service struct {
 	// filed in Kestrel and only critical alerts are paged through FCB.
 	KestrelEnabled bool
 	Querier        Querier
-	Logger         *log.Logger
-	Now            func() time.Time
+	// CountQuerier backs log/trace rules (kind: log|trace).
+	CountQuerier CountQuerier
+	Logger       *log.Logger
+	Now          func() time.Time
 	// UIBaseURL is the browser-facing Doctor origin. When set, every alert
 	// gains doctor.logs_url / doctor.traces_url / doctor.metrics_url
 	// annotations so notifications link straight to the telemetry views.

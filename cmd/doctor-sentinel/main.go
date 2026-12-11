@@ -115,6 +115,7 @@ func main() {
 
 	if cfg.QueryURL != "" {
 		service.Querier = ruler.NewHTTPQuerier(cfg.QueryURL, cfg.QueryToken, nil)
+		service.CountQuerier = alerting.NewHTTPCountQuerier(cfg.QueryURL, cfg.QueryToken, nil)
 		scheduler := &alerting.RuleScheduler{
 			Load: func(ctx context.Context) ([]alerting.RuleGroupRef, error) {
 				return store.ListRuleGroups(ctx, "")

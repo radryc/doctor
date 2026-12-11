@@ -1,0 +1,111 @@
+package alerting
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestEvaluateLogRuleCreatesAlert(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")
+	fake := &fakeCountQuerier{logs: 7}
+	svc := &Service{Store: store, DefaultTenant: "default", CountQuerier: fake, Now: func() time.Time {
+		return time.Unix(1700000000, 0).UTC()
+	}}
+	group := RuleGroup{Name: "logs", Tenant: "default", Partition: "api", Rules: []AlertRule{{
+		Kind:  string(KindLog),
+		Alert: "LogBurst",
+		Log: &LogRuleSpec{
+			Selector:  `{service="api"}`,
+			Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 5},
+		},
+	}}}
+
+	results := svc.EvaluateRuleGroup(ctx, group)
+	if len(results) != 1 || results[0].Error != "" || results[0].State != StatusFiring {
+		t.Fatalf("results = %+v", results)
+	}
+	alerts, err := store.ListAlerts(ctx, "default", "api")
+	if err != nil || len(alerts) != 1 {
+		t.Fatalf("alerts = %+v, %v", alerts, err)
+	}
+	if alerts[0].Labels["rule"] != "LogBurst" || alerts[0].Value != "7" {
+		t.Fatalf("alert = %+v", alerts[0])
+	}
+}
+
+func TestEvaluateLogRuleResolvesWhenQuiet(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")
+	fake := &fakeCountQuerier{logs: 9}
+	svc := &Service{Store: store, DefaultTenant: "default", CountQuerier: fake}
+	group := RuleGroup{Name: "logs", Tenant: "default", Partition: "api", Rules: []AlertRule{{
+		Kind:  string(KindLog),
+		Alert: "LogBurst",
+		Log: &LogRuleSpec{
+			Selector:  `{service="api"}`,
+			Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 5},
+		},
+	}}}
+	svc.EvaluateRuleGroup(ctx, group)
+	fake.logs = 1
+	results := svc.EvaluateRuleGroup(ctx, group)
+	if len(results) != 1 || results[0].State != "" {
+		t.Fatalf("quiet results = %+v", results)
+	}
+	alerts, _ := store.ListAlerts(ctx, "default", "api")
+	if len(alerts) != 1 || alerts[0].Status != StatusResolved {
+		t.Fatalf("alerts = %+v", alerts)
+	}
+}
+
+func TestAlertRulePrepareRecordKinds(t *testing.T) {
+	if err := (&AlertRule{Kind: string(KindLog), Alert: "a"}).Prepare(); err == nil {
+		t.Fatal("log rule without spec accepted")
+	}
+	if err := (&AlertRule{Kind: string(KindTrace), Alert: "a", Trace: &TraceRuleSpec{Query: "q", Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 0}}}).Prepare(); err != nil {
+		t.Fatalf("valid trace rule rejected: %v", err)
+	}
+}
+
+func TestHTTPCountQuerier(t *testing.T) {
+	var got struct {
+		Tenant    string `json:"tenant"`
+		Partition string `json:"partition"`
+		Selector  string `json:"selector"`
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/logs/count" || r.Method != http.MethodPost {
+			t.Errorf("request = %s %s", r.Method, r.URL.Path)
+		}
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &got)
+		_ = json.NewEncoder(w).Encode(map[string]any{"count": 3, "truncated": false})
+	}))
+	defer server.Close()
+
+	q := NewHTTPCountQuerier(server.URL, "token", server.Client())
+	count, err := q.CountLogs(context.Background(), "tenant-a", "api", `{service="api"}`, time.Unix(1700000000, 0), time.Unix(1700000300, 0))
+	if err != nil || count != 3 {
+		t.Fatalf("count = %d, %v", count, err)
+	}
+	if got.Tenant != "tenant-a" || got.Partition != "api" || got.Selector == "" {
+		t.Fatalf("request body = %+v", got)
+	}
+}
+
+func TestHTTPCountQuerierTruncated(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"count": 5000, "truncated": true})
+	}))
+	defer server.Close()
+	q := NewHTTPCountQuerier(server.URL, "", server.Client())
+	if _, err := q.CountLogs(context.Background(), "t", "p", "s", time.Now(), time.Now()); err == nil {
+		t.Fatal("truncated count should error")
+	}
+}

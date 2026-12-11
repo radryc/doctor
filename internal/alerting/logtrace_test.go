@@ -13,10 +13,10 @@ type fakeCountQuerier struct {
 	err    error
 }
 
-func (f *fakeCountQuerier) CountLogs(context.Context, string, time.Time, time.Time) (int64, error) {
+func (f *fakeCountQuerier) CountLogs(context.Context, string, string, string, time.Time, time.Time) (int64, error) {
 	return f.logs, f.err
 }
-func (f *fakeCountQuerier) CountTraces(context.Context, string, time.Time, time.Time) (int64, error) {
+func (f *fakeCountQuerier) CountTraces(context.Context, string, string, string, time.Time, time.Time) (int64, error) {
 	return f.traces, f.err
 }
 
@@ -68,7 +68,7 @@ func TestEvaluateLogRule(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rule := LogRuleSpec{Selector: "s", Window: Duration(5 * time.Minute), Condition: tc.cond}
-			got, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{logs: tc.count}, rule, at)
+			got, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{logs: tc.count}, "default", "default", rule, at)
 			if err != nil {
 				t.Fatalf("eval: %v", err)
 			}
@@ -81,17 +81,17 @@ func TestEvaluateLogRule(t *testing.T) {
 
 func TestEvaluateLogRuleErrors(t *testing.T) {
 	rule := LogRuleSpec{Selector: "s", Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 1}}
-	if _, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{err: errors.New("boom")}, rule, time.Now()); err == nil {
+	if _, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{err: errors.New("boom")}, "default", "default", rule, time.Now()); err == nil {
 		t.Fatal("expected a querier error")
 	}
-	if _, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{}, LogRuleSpec{}, time.Now()); err == nil {
+	if _, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{}, "default", "default", LogRuleSpec{}, time.Now()); err == nil {
 		t.Fatal("expected a validation error")
 	}
 }
 
 func TestEvaluateTraceRule(t *testing.T) {
 	rule := TraceRuleSpec{Query: "q", Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 0}}
-	fire, value, err := EvaluateTraceRule(context.Background(), &fakeCountQuerier{traces: 2}, rule, time.Unix(1700000000, 0))
+	fire, value, err := EvaluateTraceRule(context.Background(), &fakeCountQuerier{traces: 2}, "default", "default", rule, time.Unix(1700000000, 0))
 	if err != nil || !fire || value != 2 {
 		t.Fatalf("trace eval = %v,%v,%v", fire, value, err)
 	}
@@ -113,7 +113,7 @@ func BenchmarkEvaluateLogRule(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, _, err := EvaluateLogRule(context.Background(), q, rule, at); err != nil {
+		if _, _, err := EvaluateLogRule(context.Background(), q, "default", "default", rule, at); err != nil {
 			b.Fatal(err)
 		}
 	}

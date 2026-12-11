@@ -122,17 +122,17 @@ func validateRecordRule(selector string, window Duration, cond RecordCondition, 
 
 // CountQuerier counts matching log or trace records in a window.
 type CountQuerier interface {
-	CountLogs(ctx context.Context, selector string, from, to time.Time) (int64, error)
-	CountTraces(ctx context.Context, query string, from, to time.Time) (int64, error)
+	CountLogs(ctx context.Context, tenant, partition, selector string, from, to time.Time) (int64, error)
+	CountTraces(ctx context.Context, tenant, partition, query string, from, to time.Time) (int64, error)
 }
 
 // EvaluateLogRule counts matching logs and reports whether the rule fires.
-func EvaluateLogRule(ctx context.Context, q CountQuerier, rule LogRuleSpec, at time.Time) (bool, float64, error) {
+func EvaluateLogRule(ctx context.Context, q CountQuerier, tenant, partition string, rule LogRuleSpec, at time.Time) (bool, float64, error) {
 	if err := rule.Validate(); err != nil {
 		return false, 0, err
 	}
 	window := rule.WindowOrDefault()
-	count, err := q.CountLogs(ctx, rule.Selector, at.Add(-window), at)
+	count, err := q.CountLogs(ctx, tenant, partition, rule.Selector, at.Add(-window), at)
 	if err != nil {
 		return false, 0, err
 	}
@@ -141,12 +141,12 @@ func EvaluateLogRule(ctx context.Context, q CountQuerier, rule LogRuleSpec, at t
 }
 
 // EvaluateTraceRule counts matching traces and reports whether the rule fires.
-func EvaluateTraceRule(ctx context.Context, q CountQuerier, rule TraceRuleSpec, at time.Time) (bool, float64, error) {
+func EvaluateTraceRule(ctx context.Context, q CountQuerier, tenant, partition string, rule TraceRuleSpec, at time.Time) (bool, float64, error) {
 	if err := rule.Validate(); err != nil {
 		return false, 0, err
 	}
 	window := rule.WindowOrDefault()
-	count, err := q.CountTraces(ctx, rule.Query, at.Add(-window), at)
+	count, err := q.CountTraces(ctx, tenant, partition, rule.Query, at.Add(-window), at)
 	if err != nil {
 		return false, 0, err
 	}
