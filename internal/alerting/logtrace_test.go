@@ -1,0 +1,120 @@
+package alerting
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+)
+
+type fakeCountQuerier struct {
+	logs   int64
+	traces int64
+	err    error
+}
+
+func (f *fakeCountQuerier) CountLogs(context.Context, string, time.Time, time.Time) (int64, error) {
+	return f.logs, f.err
+}
+func (f *fakeCountQuerier) CountTraces(context.Context, string, time.Time, time.Time) (int64, error) {
+	return f.traces, f.err
+}
+
+func TestLogRuleValidate(t *testing.T) {
+	valid := LogRuleSpec{Selector: `{service="api"}`, Condition: RecordCondition{Type: CondCount, Operator: "gt", Threshold: 5}}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid rule rejected: %v", err)
+	}
+	cases := []LogRuleSpec{
+		{Condition: RecordCondition{Type: CondCount, Operator: "gt"}},                                               // no selector
+		{Selector: "s", Window: Duration(time.Second), Condition: RecordCondition{Type: CondCount, Operator: "gt"}}, // window too small
+		{Selector: "s", Condition: RecordCondition{Type: CondRatio, Operator: "gt"}},                                // ratio phase 2
+		{Selector: "s", Condition: RecordCondition{Type: "bogus", Operator: "gt"}},                                  // bad type
+		{Selector: "s", Condition: RecordCondition{Type: CondCount, Operator: "bogus"}},                             // bad op
+		{Selector: "s", Condition: RecordCondition{Type: CondCount, Operator: "gt", Threshold: -1}},                 // negative threshold
+	}
+	for i, rule := range cases {
+		if err := rule.Validate(); err == nil {
+			t.Fatalf("case %d: expected an error", i)
+		}
+	}
+}
+
+func TestTraceRuleValidate(t *testing.T) {
+	valid := TraceRuleSpec{Query: `{ status = error }`, Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 0}}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid rule rejected: %v", err)
+	}
+	if err := (TraceRuleSpec{Condition: RecordCondition{Type: CondCount, Operator: ">"}}).Validate(); err == nil {
+		t.Fatal("missing query should be rejected")
+	}
+}
+
+func TestEvaluateLogRule(t *testing.T) {
+	at := time.Unix(1700000000, 0)
+	cases := []struct {
+		name  string
+		cond  RecordCondition
+		count int64
+		want  bool
+	}{
+		{"count above", RecordCondition{Type: CondCount, Operator: "gt", Threshold: 5}, 6, true},
+		{"count equal not above", RecordCondition{Type: CondCount, Operator: "gt", Threshold: 5}, 5, false},
+		{"count gte", RecordCondition{Type: CondCount, Operator: "gte", Threshold: 5}, 5, true},
+		{"absent fires", RecordCondition{Type: CondAbsent}, 0, true},
+		{"absent quiet", RecordCondition{Type: CondAbsent}, 1, false},
+		{"rate", RecordCondition{Type: CondRate, Operator: ">", Threshold: 0.1}, 60, true}, // 60 records / 300s = 0.2/s
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rule := LogRuleSpec{Selector: "s", Window: Duration(5 * time.Minute), Condition: tc.cond}
+			got, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{logs: tc.count}, rule, at)
+			if err != nil {
+				t.Fatalf("eval: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("fire = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestEvaluateLogRuleErrors(t *testing.T) {
+	rule := LogRuleSpec{Selector: "s", Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 1}}
+	if _, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{err: errors.New("boom")}, rule, time.Now()); err == nil {
+		t.Fatal("expected a querier error")
+	}
+	if _, _, err := EvaluateLogRule(context.Background(), &fakeCountQuerier{}, LogRuleSpec{}, time.Now()); err == nil {
+		t.Fatal("expected a validation error")
+	}
+}
+
+func TestEvaluateTraceRule(t *testing.T) {
+	rule := TraceRuleSpec{Query: "q", Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 0}}
+	fire, value, err := EvaluateTraceRule(context.Background(), &fakeCountQuerier{traces: 2}, rule, time.Unix(1700000000, 0))
+	if err != nil || !fire || value != 2 {
+		t.Fatalf("trace eval = %v,%v,%v", fire, value, err)
+	}
+}
+
+func TestWindowOrDefault(t *testing.T) {
+	if got := (LogRuleSpec{}).WindowOrDefault(); got != 5*time.Minute {
+		t.Fatalf("log default window = %v", got)
+	}
+	if got := (TraceRuleSpec{}).WindowOrDefault(); got != 5*time.Minute {
+		t.Fatalf("trace default window = %v", got)
+	}
+}
+
+func BenchmarkEvaluateLogRule(b *testing.B) {
+	rule := LogRuleSpec{Selector: "s", Window: Duration(5 * time.Minute), Condition: RecordCondition{Type: CondRate, Operator: ">", Threshold: 1}}
+	q := &fakeCountQuerier{logs: 1000}
+	at := time.Unix(1700000000, 0)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, _, err := EvaluateLogRule(context.Background(), q, rule, at); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
