@@ -15,6 +15,7 @@ import RecordingRulesPage from "./pages/RecordingRulesPage";
 import QuotaPage from "./pages/QuotaPage";
 import CacheStatsPage from "./pages/CacheStatsPage";
 import AlertsPage from "./pages/AlertsPage";
+import OnCallPage from "./pages/OnCallPage";
 import SLOsPage from "./pages/SLOsPage";
 import SLODetailPage from "./pages/SLODetailPage";
 import IncidentsPage from "./pages/IncidentsPage";
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/rules" element={<RecordingRulesPage />} />
             <Route path="/quota" element={<QuotaPage />} />
             <Route path="/cache" element={<CacheStatsPage />} />
+            <Route path="/oncall" element={<OnCallPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/alerts/*" element={<AlertsPage />} />
             <Route path="/slos" element={<SLOsPage />} />

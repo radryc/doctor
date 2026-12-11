@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   Bell,
+  CalendarClock,
   Cloud,
   Copy,
   Cpu,
@@ -80,11 +81,19 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
       {
         id: "nav-oncall",
         group: "Go to",
-        label: "On-call overview",
+        label: "Overview",
         hint: "g d",
         keywords: "dashboard home triage incidents",
         icon: LayoutDashboard,
         run: go("/"),
+      },
+      {
+        id: "nav-oncall-schedules",
+        group: "Go to",
+        label: "On-call schedules",
+        keywords: "oncall on-call schedule rotation override who is on call pager",
+        icon: CalendarClock,
+        run: go("/oncall"),
       },
       {
         id: "nav-incidents",

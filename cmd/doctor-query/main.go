@@ -110,6 +110,11 @@ func main() {
 	svc.SetSentinelURL(cfg.SentinelURL)
 	svc.SetSentinelToken(cfg.SentinelServiceToken)
 	svc.SetSentinelIdentitySecret(cfg.SentinelIdentitySecret)
+	svc.SetOnCallURL(cfg.OnCallURL)
+	svc.SetOnCallToken(cfg.OnCallServiceToken)
+	if strings.TrimSpace(cfg.OnCallURL) != "" {
+		log.Printf("on-call UI enabled via %s", cfg.OnCallURL)
+	}
 	if strings.TrimSpace(cfg.SentinelURL) != "" {
 		log.Printf("sentinel UI enabled via %s", cfg.SentinelURL)
 		if strings.TrimSpace(cfg.SentinelServiceToken) == "" {

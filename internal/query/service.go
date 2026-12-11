@@ -69,6 +69,8 @@ type Service struct {
 	guardianClient         *http.Client
 	rulesProxy             *httputil.ReverseProxy
 	sentinelProxy          *httputil.ReverseProxy
+	onCallProxy            *httputil.ReverseProxy
+	onCallToken            string
 	rulesToken             string
 	rulesIdentitySecret    string
 	sentinelToken          string
@@ -468,6 +470,66 @@ func (s *Service) SetSentinelURL(raw string) {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "sentinel service unavailable: " + err.Error()})
 	}
 	s.sentinelProxy = proxy
+}
+
+// SetOnCallURL configures the doctor-oncall API base URL used by the UI
+// proxy. On-call is a separate process; doctor-query forwards reads and
+// schedule/override mutations after checking partition access.
+func (s *Service) SetOnCallURL(raw string) {
+	raw = tlsconfig.URL(raw)
+	if raw == "" {
+		s.onCallProxy = nil
+		return
+	}
+	target, err := url.Parse(raw)
+	if err != nil || target.Host == "" {
+		s.onCallProxy = nil
+		return
+	}
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy.Transport = tlsconfig.Transport()
+	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, err error) {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "on-call service unavailable: " + err.Error()})
+	}
+	s.onCallProxy = proxy
+}
+
+// SetOnCallToken configures the service credential the query proxy presents
+// to doctor-oncall.
+func (s *Service) SetOnCallToken(token string) {
+	s.onCallToken = strings.TrimSpace(token)
+}
+
+func (s *Service) handleOnCallProxy(w http.ResponseWriter, r *http.Request) {
+	if s.onCallProxy == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "on-call service is not configured"})
+		return
+	}
+	partition := strings.TrimSpace(r.URL.Query().Get("partition"))
+	if identity, ok := authz.IdentityFromContext(r.Context()); ok && s.policyGate != nil {
+		if partition != "" && !s.policyGate.CanSeePartition(identity, partition) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+			allowed := s.policyGate.IsAdmin(identity)
+			if !allowed && partition != "" {
+				switch s.policyGate.Role(identity, partition) {
+				case authz.RoleAdmin, authz.RoleMaintainer:
+					allowed = true
+				}
+			}
+			if !allowed {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
+				return
+			}
+		}
+	}
+	cloned := r.Clone(r.Context())
+	if s.onCallToken != "" {
+		cloned.Header.Set("Authorization", "Bearer "+s.onCallToken)
+	}
+	s.onCallProxy.ServeHTTP(w, cloned)
 }
 
 // SetSentinelToken configures the service credential the query proxy presents
@@ -916,6 +978,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/v1/rules/", s.handleRulesProxy)
 	mux.HandleFunc("/v1/alerts", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/alerts/", s.handleSentinelProxy)
+	mux.HandleFunc("/v1/oncall/", s.handleOnCallProxy)
 	mux.HandleFunc("/v1/slos", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/slos/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/incidents", s.handleSentinelProxy)

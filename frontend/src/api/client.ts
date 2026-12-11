@@ -70,6 +70,13 @@ import type {
   LogRuleSpec,
   TraceRuleSpec,
 } from "../types/alerts";
+import type {
+  OnCallResolution,
+  OnCallSchedule,
+  OnCallScheduleList,
+  OnCallOverride,
+  OnCallOverrideList,
+} from "../types/oncall";
 
 // trackedFetch emits request start/end events so the shell can display a
 // consistent refresh indicator on every page.
@@ -625,6 +632,47 @@ export const api = {
     fetchJSON<unknown>(
       `/v1/alerts/rules/test?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}&group=${encodeURIComponent(group)}`,
       "POST"
+    ),
+
+  resolveOnCall: (tenant: string, partition: string) =>
+    fetchJSON<OnCallResolution>(
+      `/v1/oncall/resolve?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  getOnCallSchedules: (tenant: string, partition: string) =>
+    fetchJSON<OnCallScheduleList>(
+      `/v1/oncall/schedules?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  putOnCallSchedule: (tenant: string, partition: string, schedule: OnCallSchedule) =>
+    fetchJSONBody<OnCallSchedule>(
+      `/v1/oncall/schedules/${encodeURIComponent(schedule.id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "PUT",
+      schedule
+    ),
+
+  deleteOnCallSchedule: (tenant: string, partition: string, id: string) =>
+    fetchJSON<{ ok: boolean; id: string }>(
+      `/v1/oncall/schedules/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "DELETE"
+    ),
+
+  getOnCallOverrides: (tenant: string, partition: string) =>
+    fetchJSON<OnCallOverrideList>(
+      `/v1/oncall/overrides?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  createOnCallOverride: (tenant: string, partition: string, override: OnCallOverride) =>
+    fetchJSONBody<OnCallOverride>(
+      `/v1/oncall/overrides?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "POST",
+      override
+    ),
+
+  deleteOnCallOverride: (tenant: string, partition: string, id: string) =>
+    fetchJSON<{ ok: boolean; id: string }>(
+      `/v1/oncall/overrides/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "DELETE"
     ),
 
   getReceivers: (params: URLSearchParams) =>

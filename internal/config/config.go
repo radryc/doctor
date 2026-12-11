@@ -200,6 +200,8 @@ type QueryConfig struct {
 	SentinelURL            string
 	SentinelServiceToken   string
 	SentinelIdentitySecret string
+	OnCallURL              string
+	OnCallServiceToken     string
 	RulesAPIToken          string
 	InternalIdentitySecret string
 	AWSEnabled             bool
@@ -771,6 +773,8 @@ func LoadQuery(service string) QueryConfig {
 		SentinelURL:            envString("DOCTOR_SENTINEL_URL", ""),
 		SentinelServiceToken:   envString("DOCTOR_SENTINEL_SERVICE_TOKEN", ""),
 		SentinelIdentitySecret: envString("DOCTOR_SENTINEL_IDENTITY_SECRET", ""),
+		OnCallURL:              envString("DOCTOR_ONCALL_URL", ""),
+		OnCallServiceToken:     envString("DOCTOR_ONCALL_SERVICE_TOKEN", ""),
 		RulesAPIToken:          envString("DOCTOR_RULES_API_TOKEN", ""),
 		InternalIdentitySecret: envString("DOCTOR_INTERNAL_IDENTITY_SECRET", ""),
 		AWSEnabled:             envBool("DOCTOR_AWS_ENABLED", true),

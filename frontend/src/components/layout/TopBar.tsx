@@ -10,7 +10,8 @@ import AskDrawer from "./AskDrawer";
 import { useRequestActivity } from "../../context/RequestActivityContext";
 
 const PAGE_TITLES: Record<string, string> = {
-  "/": "On-call",
+  "/": "Overview",
+  "/oncall": "On-call",
   "/dashboards": "Dashboards",
   "/services": "APM Services",
   "/federation": "Federation",
@@ -30,6 +31,7 @@ function pageTitle(pathname: string): string {
   if (pathname.startsWith("/services")) return "APM Services";
   if (pathname.startsWith("/federation")) return "Federation";
   if (pathname.startsWith("/probes")) return "Synthetics";
+  if (pathname.startsWith("/oncall")) return "On-call";
   if (pathname.startsWith("/alerts")) return "Alerts";
   return PAGE_TITLES[pathname] ?? "Doctor";
 }
