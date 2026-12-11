@@ -14,6 +14,8 @@ var (
 	ingestMetricsPrimed    sync.Once
 	ingestRequestsAccepted metricapi.Int64Counter
 	ingestRecordsAccepted  metricapi.Int64Counter
+	ingestUnscopedOnce     sync.Once
+	ingestUnscopedRejected metricapi.Int64Counter
 )
 
 var ingestSignals = []string{"traces", "logs", "metrics"}
@@ -37,7 +39,29 @@ func primeAcceptedIngestMetrics() {
 			requests.Add(ctx, 0, attrs)
 			acceptedRecords.Add(ctx, 0, attrs)
 		}
+		unscopedRejectedInstrument()
 	})
+}
+
+// recordUnscopedMetricsRejected counts metric records dropped because they had
+// no canonical guardian_partition. It is the visibility surface for the ingest
+// boundary (T1.2); operators watch it while backfilling labels.
+func recordUnscopedMetricsRejected(ctx context.Context, records int) {
+	if records <= 0 {
+		return
+	}
+	unscopedRejectedInstrument().Add(ctx, int64(records))
+}
+
+func unscopedRejectedInstrument() metricapi.Int64Counter {
+	ingestUnscopedOnce.Do(func() {
+		meter := otel.Meter("doctor.ingest")
+		ingestUnscopedRejected, _ = meter.Int64Counter(
+			"doctor.ingest.metrics.unscoped_rejected",
+			metricapi.WithDescription("Metric records rejected because they have no canonical guardian_partition."),
+		)
+	})
+	return ingestUnscopedRejected
 }
 
 func ingestInstruments() (metricapi.Int64Counter, metricapi.Int64Counter) {

@@ -138,7 +138,11 @@ func (b *policyBackend) QueryDuckDBSQL(ctx context.Context, tenant, dataset, que
 		return monofsstore.DuckDBSQLResponse{}, fmt.Errorf("unsupported SQL dataset %q", dataset)
 	}
 	if b.gate != nil {
-		visiblePartitions, restricted = b.gate.VisiblePartitions(identityFromContext(ctx), signal)
+		if signal == policy.SignalMetrics {
+			visiblePartitions, restricted = b.gate.VisibleMetricsPartitions(identityFromContext(ctx))
+		} else {
+			visiblePartitions, restricted = b.gate.VisiblePartitions(identityFromContext(ctx), signal)
+		}
 	}
 	return b.inner.QueryDuckDBSQL(ctx, tenant, dataset, query, from, to, limit, visiblePartitions, restricted)
 }

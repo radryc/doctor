@@ -153,35 +153,36 @@ type MetricBufferConfig struct {
 }
 
 type IngestConfig struct {
-	DefaultTenant       string
-	TenantHeader        string
-	AuthToken           string
-	AuthTokensFile      string
-	AllowedTenants      []string
-	MemoryLimitBytes    int64
-	TLSCertFile         string
-	TLSKeyFile          string
-	GRPCTLSCertFile     string
-	GRPCTLSKeyFile      string
-	GRPCMTLSMode        string
-	GRPCMTLSCAFile      string
-	HTTPMTLSMode        string
-	HTTPMTLSCAFile      string
-	GRPCAddr            string
-	HTTPAddr            string
-	DebugEnabled        bool
-	DebugAddr           string
-	MonoFSLogEngineAddr string
-	MonoFSRouterAddr    string
-	MonoFSToken         string
-	MonoFSClientID      string
-	TraceBuffer         TraceBufferConfig
-	LogBuffer           LogBufferConfig
-	MetricBuffer        MetricBufferConfig
-	Privacy             PrivacyConfig
-	WAL                 WALConfig
-	Pipeline            PipelineConfig
-	Quota               QuotaConfig
+	DefaultTenant        string
+	TenantHeader         string
+	AuthToken            string
+	AuthTokensFile       string
+	AllowedTenants       []string
+	AllowUnscopedMetrics bool
+	MemoryLimitBytes     int64
+	TLSCertFile          string
+	TLSKeyFile           string
+	GRPCTLSCertFile      string
+	GRPCTLSKeyFile       string
+	GRPCMTLSMode         string
+	GRPCMTLSCAFile       string
+	HTTPMTLSMode         string
+	HTTPMTLSCAFile       string
+	GRPCAddr             string
+	HTTPAddr             string
+	DebugEnabled         bool
+	DebugAddr            string
+	MonoFSLogEngineAddr  string
+	MonoFSRouterAddr     string
+	MonoFSToken          string
+	MonoFSClientID       string
+	TraceBuffer          TraceBufferConfig
+	LogBuffer            LogBufferConfig
+	MetricBuffer         MetricBufferConfig
+	Privacy              PrivacyConfig
+	WAL                  WALConfig
+	Pipeline             PipelineConfig
+	Quota                QuotaConfig
 }
 
 type QueryConfig struct {
@@ -270,6 +271,7 @@ type QueryConfig struct {
 
 	AccessResolver          string
 	AccessMode              string
+	MetricsACL              string
 	AccessEnforceLogs       bool
 	AccessEnforceTraces     bool
 	AccessTeamMapping       string
@@ -317,6 +319,8 @@ type RulesConfig struct {
 	RulerID                string
 	StoreRoot              string
 	PollInterval           time.Duration
+	RequirePartitionLabel  bool
+	ScopePartition         bool
 	MonoFSLogEngineAddr    string
 	MonoFSToken            string
 	MonoFSClientID         string
@@ -352,6 +356,8 @@ func LoadRules(service string) RulesConfig {
 		RulerID:                rulerID,
 		StoreRoot:              envString("DOCTOR_RULES_STORE_ROOT", "/doctor/v1/rules"),
 		PollInterval:           envDuration("DOCTOR_RULES_POLL_INTERVAL", 30*time.Second),
+		RequirePartitionLabel:  envBool("DOCTOR_RULES_REQUIRE_PARTITION_LABEL", false),
+		ScopePartition:         envBool("DOCTOR_RULES_SCOPE_PARTITION", false),
 		MonoFSLogEngineAddr:    envString("DOCTOR_MONOFS_LOGENGINE_ADDR", ""),
 		MonoFSToken:            envString("DOCTOR_MONOFS_TOKEN", ""),
 		MonoFSClientID:         envString("DOCTOR_MONOFS_CLIENT_ID", "doctor-rules"),
@@ -550,30 +556,95 @@ func LoadSentinel(service string) SentinelConfig {
 	}
 }
 
+// OnCallConfig holds doctor-oncall settings. Phase 0 is read-only: the binary
+// resolves "who is on call" from static config or stored schedules; provider
+// adapters and escalation timers are added in later phases.
+type OnCallConfig struct {
+	Enabled        bool
+	HTTPAddr       string
+	StoreRoot      string
+	DefaultTenant  string
+	MonoFSAddr     string
+	MonoFSToken    string
+	MonoFSClientID string
+	ServiceToken   string
+	AuthRequire    bool
+	TLSCertFile    string
+	TLSKeyFile     string
+
+	// Provider selects the resolver: static|schedule (phase 0), and
+	// goalert|fcb|pagerduty in phase 1.
+	Provider        string
+	StaticUser      string
+	RunbookURL      string
+	ProviderTimeout time.Duration
+
+	GoAlertBaseURL   string
+	GoAlertToken     string
+	FCBBaseURL       string
+	FCBToken         string
+	PagerDutyBaseURL string
+	PagerDutyToken   string
+}
+
+// LoadOnCall loads the doctor-oncall configuration from the environment.
+func LoadOnCall(service string) OnCallConfig {
+	provider := envString("DOCTOR_ONCALL_PROVIDER", "static")
+	if provider == "" {
+		provider = "static"
+	}
+	return OnCallConfig{
+		Enabled:        envBool("DOCTOR_ONCALL_ENABLED", false),
+		HTTPAddr:       envString("DOCTOR_ONCALL_HTTP_ADDR", ":18083"),
+		StoreRoot:      envString("DOCTOR_ONCALL_STORE_ROOT", "/doctor/v1/oncall"),
+		DefaultTenant:  envString("DOCTOR_ONCALL_DEFAULT_TENANT", envString("DOCTOR_DEFAULT_TENANT", "default")),
+		MonoFSAddr:     envString("DOCTOR_ONCALL_MONOFS_ADDR", envString("DOCTOR_MONOFS_LOGENGINE_ADDR", "")),
+		MonoFSToken:    envString("DOCTOR_ONCALL_MONOFS_TOKEN", envString("DOCTOR_MONOFS_TOKEN", "")),
+		MonoFSClientID: envString("DOCTOR_ONCALL_MONOFS_CLIENT_ID", "doctor-oncall"),
+		ServiceToken:   envString("DOCTOR_ONCALL_SERVICE_TOKEN", ""),
+		// Read-only phase 0 defaults to anonymous so local development works;
+		// set a service token to require auth.
+		AuthRequire:      envBool("DOCTOR_ONCALL_AUTH_REQUIRE", envString("DOCTOR_ONCALL_SERVICE_TOKEN", "") != ""),
+		TLSCertFile:      envString("DOCTOR_TLS_CERT_FILE", ""),
+		TLSKeyFile:       envString("DOCTOR_TLS_KEY_FILE", ""),
+		Provider:         provider,
+		StaticUser:       envString("DOCTOR_ONCALL_STATIC_USER", ""),
+		RunbookURL:       envString("DOCTOR_ONCALL_RUNBOOK_URL", ""),
+		ProviderTimeout:  envDuration("DOCTOR_ONCALL_PROVIDER_TIMEOUT", 10*time.Second),
+		GoAlertBaseURL:   envString("DOCTOR_ONCALL_GOALERT_URL", ""),
+		GoAlertToken:     envString("DOCTOR_ONCALL_GOALERT_TOKEN", ""),
+		FCBBaseURL:       envString("DOCTOR_ONCALL_FCB_URL", ""),
+		FCBToken:         envString("DOCTOR_ONCALL_FCB_TOKEN", ""),
+		PagerDutyBaseURL: envString("DOCTOR_ONCALL_PAGERDUTY_URL", "https://api.pagerduty.com"),
+		PagerDutyToken:   envString("DOCTOR_ONCALL_PAGERDUTY_TOKEN", ""),
+	}
+}
+
 func LoadIngest(service string) (IngestConfig, error) {
 	cfg := IngestConfig{
-		DefaultTenant:       envString("DOCTOR_DEFAULT_TENANT", "default"),
-		TenantHeader:        envString("DOCTOR_TENANT_HEADER", "X-Doctor-Tenant"),
-		AuthToken:           envString("DOCTOR_INGEST_AUTH_TOKEN", ""),
-		AuthTokensFile:      envString("DOCTOR_INGEST_TOKENS_FILE", ""),
-		AllowedTenants:      envCSV("DOCTOR_INGEST_ALLOWED_TENANTS", nil),
-		MemoryLimitBytes:    envInt64("DOCTOR_MEMORY_LIMIT_BYTES", 858<<20),
-		TLSCertFile:         envString("DOCTOR_TLS_CERT_FILE", ""),
-		TLSKeyFile:          envString("DOCTOR_TLS_KEY_FILE", ""),
-		GRPCTLSCertFile:     envString("DOCTOR_GRPC_TLS_CERT_FILE", ""),
-		GRPCTLSKeyFile:      envString("DOCTOR_GRPC_TLS_KEY_FILE", ""),
-		GRPCMTLSMode:        envString("DOCTOR_GRPC_MTLS_MODE", envString("DOCTOR_INGEST_MTLS_MODE", "off")),
-		GRPCMTLSCAFile:      envString("DOCTOR_GRPC_MTLS_CA_FILE", envString("DOCTOR_INGEST_MTLS_CA_FILE", "")),
-		HTTPMTLSMode:        envString("DOCTOR_HTTP_MTLS_MODE", envString("DOCTOR_INGEST_MTLS_MODE", "off")),
-		HTTPMTLSCAFile:      envString("DOCTOR_HTTP_MTLS_CA_FILE", envString("DOCTOR_INGEST_MTLS_CA_FILE", "")),
-		GRPCAddr:            envString("DOCTOR_GRPC_ADDR", ":4317"),
-		HTTPAddr:            envString("DOCTOR_HTTP_ADDR", ":4318"),
-		DebugEnabled:        envBool("DOCTOR_DEBUG_ENABLED", false),
-		DebugAddr:           envString("DOCTOR_DEBUG_ADDR", "127.0.0.1:6060"),
-		MonoFSLogEngineAddr: envString("DOCTOR_MONOFS_LOGENGINE_ADDR", ""),
-		MonoFSRouterAddr:    envString("DOCTOR_MONOFS_ROUTER_ADDR", ""),
-		MonoFSToken:         envString("DOCTOR_MONOFS_TOKEN", ""),
-		MonoFSClientID:      envString("DOCTOR_MONOFS_CLIENT_ID", "doctor-ingest"),
+		DefaultTenant:        envString("DOCTOR_DEFAULT_TENANT", "default"),
+		TenantHeader:         envString("DOCTOR_TENANT_HEADER", "X-Doctor-Tenant"),
+		AuthToken:            envString("DOCTOR_INGEST_AUTH_TOKEN", ""),
+		AuthTokensFile:       envString("DOCTOR_INGEST_TOKENS_FILE", ""),
+		AllowedTenants:       envCSV("DOCTOR_INGEST_ALLOWED_TENANTS", nil),
+		AllowUnscopedMetrics: envBool("DOCTOR_ALLOW_UNSCOPED_METRICS", true),
+		MemoryLimitBytes:     envInt64("DOCTOR_MEMORY_LIMIT_BYTES", 858<<20),
+		TLSCertFile:          envString("DOCTOR_TLS_CERT_FILE", ""),
+		TLSKeyFile:           envString("DOCTOR_TLS_KEY_FILE", ""),
+		GRPCTLSCertFile:      envString("DOCTOR_GRPC_TLS_CERT_FILE", ""),
+		GRPCTLSKeyFile:       envString("DOCTOR_GRPC_TLS_KEY_FILE", ""),
+		GRPCMTLSMode:         envString("DOCTOR_GRPC_MTLS_MODE", envString("DOCTOR_INGEST_MTLS_MODE", "off")),
+		GRPCMTLSCAFile:       envString("DOCTOR_GRPC_MTLS_CA_FILE", envString("DOCTOR_INGEST_MTLS_CA_FILE", "")),
+		HTTPMTLSMode:         envString("DOCTOR_HTTP_MTLS_MODE", envString("DOCTOR_INGEST_MTLS_MODE", "off")),
+		HTTPMTLSCAFile:       envString("DOCTOR_HTTP_MTLS_CA_FILE", envString("DOCTOR_INGEST_MTLS_CA_FILE", "")),
+		GRPCAddr:             envString("DOCTOR_GRPC_ADDR", ":4317"),
+		HTTPAddr:             envString("DOCTOR_HTTP_ADDR", ":4318"),
+		DebugEnabled:         envBool("DOCTOR_DEBUG_ENABLED", false),
+		DebugAddr:            envString("DOCTOR_DEBUG_ADDR", "127.0.0.1:6060"),
+		MonoFSLogEngineAddr:  envString("DOCTOR_MONOFS_LOGENGINE_ADDR", ""),
+		MonoFSRouterAddr:     envString("DOCTOR_MONOFS_ROUTER_ADDR", ""),
+		MonoFSToken:          envString("DOCTOR_MONOFS_TOKEN", ""),
+		MonoFSClientID:       envString("DOCTOR_MONOFS_CLIENT_ID", "doctor-ingest"),
 		TraceBuffer: TraceBufferConfig{
 			Enabled:         envBool("DOCTOR_TRACE_BUFFER_ENABLED", true),
 			WALDir:          envString("DOCTOR_TRACE_BUFFER_WAL_DIR", ".doctor/trace-buffer"),
@@ -736,6 +807,7 @@ func LoadQuery(service string) QueryConfig {
 
 		AccessResolver:          envString("DOCTOR_ACCESS_RESOLVER", "owners"),
 		AccessMode:              envString("DOCTOR_ACCESS_MODE", "enforce"),
+		MetricsACL:              envString("DOCTOR_METRICS_ACL", "observe"),
 		AccessEnforceLogs:       envBool("DOCTOR_ACCESS_ENFORCE_LOGS", false),
 		AccessEnforceTraces:     envBool("DOCTOR_ACCESS_ENFORCE_TRACES", false),
 		AccessTeamMapping:       envString("DOCTOR_ACCESS_TEAM_MAPPING", ""),

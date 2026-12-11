@@ -909,6 +909,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/v1/federation/targets", s.handleFederationTargets)
 	mux.HandleFunc("/v1/federation/plan", s.handleFederationPlan)
 	mux.HandleFunc("/v1/metrics/range", s.handleMetricRange)
+	mux.HandleFunc("/v1/access/metrics/preview", s.handleMetricsAccessPreview)
 	mux.HandleFunc("/v1/rules", s.handleRulesProxy)
 	mux.HandleFunc("/v1/rules/", s.handleRulesProxy)
 	mux.HandleFunc("/v1/alerts", s.handleSentinelProxy)

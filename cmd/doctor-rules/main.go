@@ -96,11 +96,13 @@ func main() {
 		log.Printf("rule quota enabled (policy=%q)", cfg.Quota.PolicyURL)
 	}
 	store := ruler.NewStore(files, cfg.MonoFSToken, cfg.StoreRoot)
+	store.RequirePartitionLabel = cfg.RequirePartitionLabel
 	evaluator := &ruler.Evaluator{
-		Querier: ruler.NewHTTPQuerier(cfg.QueryURL, cfg.QueryToken, nil),
-		Writer:  ruler.NewLogEngineWriter(logEngine),
-		Timeout: cfg.EvalTimeout,
-		Logger:  log.Default(),
+		Querier:        ruler.NewHTTPQuerier(cfg.QueryURL, cfg.QueryToken, nil),
+		Writer:         ruler.NewLogEngineWriter(logEngine),
+		Timeout:        cfg.EvalTimeout,
+		Logger:         log.Default(),
+		ScopePartition: cfg.ScopePartition,
 	}
 	scheduler := &ruler.Scheduler{
 		Evaluator:       evaluator,

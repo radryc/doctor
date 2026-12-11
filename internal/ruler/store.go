@@ -39,6 +39,10 @@ type Store struct {
 	Token     string
 	Root      string
 	Principal string
+	// RequirePartitionLabel rejects recording rules that do not preserve the
+	// canonical guardian_partition label. Default false keeps existing rules
+	// working until metrics enforcement is on.
+	RequirePartitionLabel bool
 }
 
 // NewStore builds a rule store rooted at root (default /doctor/v1/rules).
@@ -164,6 +168,11 @@ func countRules(file *File) int {
 
 // Put writes a group file. createOnly uses an "absent" precondition.
 func (s *Store) Put(ctx context.Context, partition, group string, file *File, createOnly bool) error {
+	if s.RequirePartitionLabel {
+		if err := file.ValidatePartitionPreservation(); err != nil {
+			return err
+		}
+	}
 	data, err := yaml.Marshal(file)
 	if err != nil {
 		return fmt.Errorf("ruler: encode rules: %w", err)

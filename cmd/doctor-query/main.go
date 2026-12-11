@@ -151,18 +151,19 @@ func main() {
 	// Repo-managed access policy: filter logs and traces per partition. The
 	// gate is nil (feature disabled) unless a policy URL or file is set.
 	policyGate := access.NewPolicyGate(access.PolicyOptions{
-		URL:      cfg.AccessPolicyURL,
-		File:     cfg.AccessPolicyFile,
-		Token:    cfg.AccessPolicyToken,
-		Interval: cfg.AccessPolicyInterval,
-		Enforce:  strings.EqualFold(strings.TrimSpace(cfg.AccessMode), "enforce"),
-		Logger:   log.Default(),
+		URL:            cfg.AccessPolicyURL,
+		File:           cfg.AccessPolicyFile,
+		Token:          cfg.AccessPolicyToken,
+		Interval:       cfg.AccessPolicyInterval,
+		Enforce:        strings.EqualFold(strings.TrimSpace(cfg.AccessMode), "enforce"),
+		MetricsEnforce: strings.EqualFold(strings.TrimSpace(cfg.MetricsACL), "enforce"),
+		Logger:         log.Default(),
 	})
 	if policyGate != nil {
 		go policyGate.Run(ctx)
 		svc.SetPolicyGate(policyGate)
-		log.Printf("access policy enabled (url=%q file=%q enforce=%v)",
-			cfg.AccessPolicyURL, cfg.AccessPolicyFile, policyGate.Enforced())
+		log.Printf("access policy enabled (url=%q file=%q enforce=%v metrics=%q)",
+			cfg.AccessPolicyURL, cfg.AccessPolicyFile, policyGate.Enforced(), cfg.MetricsACL)
 	}
 
 	federationTokens, tokenSource := buildFederationTokenResolver(cfg, sharedFS)

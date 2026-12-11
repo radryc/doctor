@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/radryc/doctor/internal/access"
 	"github.com/radryc/doctor/internal/proxy"
 	"github.com/radryc/doctor/internal/segment"
 )
@@ -36,6 +37,12 @@ type Evaluator struct {
 	// Defaults to 2. Zero disables retries only when RetryDisabled is set.
 	PartialRetries int
 	RetryDelay     time.Duration
+
+	// ScopePartition forces every recording-rule query to read only the
+	// group's partition (guardian_partition=<partition>). It keeps derived
+	// metrics inside the metrics ACL boundary. Default false preserves the
+	// historical, unscoped evaluation.
+	ScopePartition bool
 }
 
 // EvalResult summarizes one rule evaluation.
@@ -74,6 +81,18 @@ func (e *Evaluator) EvaluateRule(ctx context.Context, group Group, rule Rule) Ev
 func (e *Evaluator) EvaluateRuleAt(ctx context.Context, group Group, rule Rule, at time.Time) EvalResult {
 	result := EvalResult{Partition: group.Partition, Group: group.Name, Rule: rule.Record}
 
+	// Metrics ACL: a recording rule may only read its own partition's series.
+	// This keeps derived metrics inside the same access boundary.
+	expr := rule.Expr
+	if e.ScopePartition && strings.TrimSpace(group.Partition) != "" {
+		scoped, scopeErr := rewriteRuleToPartition(expr, group.Partition)
+		if scopeErr != nil {
+			result.Error = fmt.Sprintf("scope rule to partition %q: %v", group.Partition, scopeErr)
+			return result
+		}
+		expr = scoped
+	}
+
 	callCtx := ctx
 	if e.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -95,7 +114,7 @@ func (e *Evaluator) EvaluateRuleAt(ctx context.Context, group Group, rule Rule, 
 	)
 	for attempt := 1; attempt <= retries+1; attempt++ {
 		result.Attempts = attempt
-		data, partial, err = e.Querier.PromInstant(callCtx, rule.Expr, at)
+		data, partial, err = e.Querier.PromInstant(callCtx, expr, at)
 		if err != nil || !partial || attempt == retries+1 {
 			break
 		}
@@ -138,6 +157,12 @@ func (e *Evaluator) EvaluateRuleAt(ctx context.Context, group Group, rule Rule, 
 	}
 	result.Samples = len(records)
 	return result
+}
+
+// rewriteRuleToPartition scopes a rule expression to a single partition so a
+// recording rule cannot read another partition's series.
+func rewriteRuleToPartition(expr, partition string) (string, error) {
+	return access.RewritePromQLPartitions(expr, []string{partition})
 }
 
 type mergedSample struct {

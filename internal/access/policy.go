@@ -24,20 +24,25 @@ type PolicyOptions struct {
 	Token string
 	// Interval is the refresh period (default 30s).
 	Interval time.Duration
-	// Enforce turns observe-only decisions into filtering. Metrics are never
-	// enforced.
+	// Enforce turns observe-only decisions into filtering for logs and traces.
 	Enforce bool
+	// MetricsEnforce turns the metrics scope from observe (would-deny logged)
+	// into enforcement. It is deliberately separate from Enforce so metrics
+	// stays dark until the boundary is validated. Default false.
+	MetricsEnforce bool
 	// Logger receives refresh/observe messages.
 	Logger *log.Logger
 }
 
 // PolicyGate loads the compiled access policy and applies it to telemetry
-// reads: logs and traces are filtered per partition, metrics always pass.
+// reads: logs and traces are filtered per partition. The metrics scope is
+// enforced in enforce mode and observed (would-deny logged) in observe mode.
 // A nil gate means the feature is disabled.
 type PolicyGate struct {
-	loader  *policy.Loader
-	enforce bool
-	logger  *log.Logger
+	loader         *policy.Loader
+	enforce        bool
+	metricsEnforce bool
+	logger         *log.Logger
 }
 
 // NewPolicyGate builds a gate. It returns nil when neither URL nor File is
@@ -64,9 +69,10 @@ func NewPolicyGate(opts PolicyOptions) *PolicyGate {
 	}
 	logf := func(format string, args ...any) { logger.Printf(format, args...) }
 	return &PolicyGate{
-		loader:  policy.NewLoader(source, interval, logf),
-		enforce: opts.Enforce,
-		logger:  logger,
+		loader:         policy.NewLoader(source, interval, logf),
+		enforce:        opts.Enforce,
+		metricsEnforce: opts.MetricsEnforce,
+		logger:         logger,
 	}
 }
 
@@ -166,7 +172,7 @@ func (g *PolicyGate) CanReadAudit(id authz.Identity) bool {
 // VisiblePartitions returns the partitions the caller may read for a signal.
 // Unlike record filtering, this runs even in observe mode: the SQL console is
 // a new read surface and fails closed while the policy is unavailable. Metrics
-// are always visible under the Strata policy.
+// have their own scope-aware counterpart, VisibleMetricsPartitions.
 func (g *PolicyGate) VisiblePartitions(id authz.Identity, signal policy.Signal) ([]string, bool) {
 	if g == nil || signal == policy.SignalMetrics {
 		return nil, false
@@ -192,6 +198,68 @@ func (g *PolicyGate) VisiblePartitions(id authz.Identity, signal policy.Signal) 
 		}
 	}
 	return out, true
+}
+
+// MetricsEnforced reports whether the metrics scope is enforced.
+func (g *PolicyGate) MetricsEnforced() bool { return g != nil && g.metricsEnforce }
+
+// MetricsAllowed reports whether the caller may query metrics for the
+// partition. In observe mode it returns allowed=true and wouldDeny reflects the
+// decision enforcement would make, so callers can log would-be denials without
+// changing behavior. In enforce mode it fails closed when no policy is loaded
+// (unlike the observe-mode log/trace behavior).
+func (g *PolicyGate) MetricsAllowed(id authz.Identity, partition string) (allowed, wouldDeny bool) {
+	if g == nil {
+		return true, false
+	}
+	p := g.policy()
+	if p == nil {
+		if g.metricsEnforce {
+			metricsACLDenied.WithLabelValues(partition).Inc()
+			return false, true
+		}
+		return true, false
+	}
+	granted := g.IsAdmin(id) || p.CanReadMetrics(id, partition)
+	if g.metricsEnforce {
+		if !granted {
+			metricsACLDenied.WithLabelValues(partition).Inc()
+		}
+		return granted, !granted
+	}
+	if !granted {
+		metricsACLWouldDeny.WithLabelValues(partition).Inc()
+		if g.logger != nil {
+			g.logger.Printf("metrics acl observe: would deny metrics subject=%q partition=%q", id.Subject, partition)
+		}
+		return true, true
+	}
+	return true, false
+}
+
+// VisibleMetricsPartitions returns the partitions the caller may query metrics
+// for. restricted is false when the caller is unrestricted (admin, wildcard, no
+// policy, or observe mode). This is the metrics counterpart to
+// VisiblePartitions and is used by the query path once enforcement lands.
+func (g *PolicyGate) VisibleMetricsPartitions(id authz.Identity) ([]string, bool) {
+	if g == nil || !g.metricsEnforce {
+		return nil, false
+	}
+	p := g.policy()
+	if p == nil {
+		return nil, false
+	}
+	if g.IsAdmin(id) {
+		return nil, false
+	}
+	names, all := p.VisibleMetricsPartitions(id)
+	if all {
+		return nil, false
+	}
+	if names == nil {
+		names = []string{}
+	}
+	return names, true
 }
 
 // ReadPartitions returns the raw storage partition labels that may contain
