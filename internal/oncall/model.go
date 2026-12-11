@@ -104,6 +104,8 @@ type Target struct {
 	User     string   `json:"user,omitempty"`
 	Channel  string   `json:"channel,omitempty"`
 	Notify   []string `json:"notify,omitempty"`
+	// Runbook optionally dispatches a Guardian runbook when the step fires.
+	Runbook string `json:"runbook,omitempty"`
 }
 
 // Normalize applies defaults shared by every schedule read or written.
@@ -220,7 +222,7 @@ func (e *EscalationPolicy) Validate() error {
 				return fmt.Errorf("oncall: escalation %q step %d delay %q: %w", e.ID, i, step.Delay, err)
 			}
 		}
-		if step.Target.Schedule == "" && step.Target.User == "" && step.Target.Channel == "" {
+		if step.Target.Schedule == "" && step.Target.User == "" && step.Target.Channel == "" && step.Target.Runbook == "" {
 			return fmt.Errorf("oncall: escalation %q step %d has an empty target", e.ID, i)
 		}
 	}

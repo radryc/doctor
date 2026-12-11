@@ -4,7 +4,7 @@ import { CalendarClock, PauseCircle, Plus, RefreshCw, Trash2, UserCheck } from "
 import { api } from "../api/client";
 import { useConfig } from "../context/ConfigContext";
 import { pickDefaultPartition } from "../lib/partitionAccess";
-import type { OnCallOverride, OnCallResolution, OnCallSchedule } from "../types/oncall";
+import type { OnCallEscalation, OnCallOverride, OnCallResolution, OnCallSchedule } from "../types/oncall";
 
 function iso(value: string): string {
   if (!value) return "";
@@ -34,6 +34,16 @@ function blankSchedule(partition: string): OnCallSchedule {
   };
 }
 
+const blankEscalation = (partition: string): OnCallEscalation => ({
+  version: 1,
+  id: "",
+  partition,
+  match: { severity: "critical" },
+  steps: [{ delay: "0m", target: { schedule: "", runbook: "" } }],
+  repeat: "15m",
+  until: "acknowledged",
+});
+
 const blankOverride = (partition: string): OnCallOverride => {
   const from = new Date();
   const to = new Date(Date.now() + 60 * 60 * 1000);
@@ -58,6 +68,9 @@ export default function OnCallPage() {
   const [resolution, setResolution] = useState<OnCallResolution | null>(null);
   const [schedules, setSchedules] = useState<OnCallSchedule[]>([]);
   const [overrides, setOverrides] = useState<OnCallOverride[]>([]);
+  const [escalations, setEscalations] = useState<OnCallEscalation[]>([]);
+  const [escalationDraft, setEscalationDraft] = useState<OnCallEscalation | null>(null);
+  const [escalationText, setEscalationText] = useState("");
   const [scheduleDraft, setScheduleDraft] = useState<OnCallSchedule | null>(null);
   const [rotationText, setRotationText] = useState("");
   const [overrideDraft, setOverrideDraft] = useState<OnCallOverride | null>(null);
@@ -87,14 +100,16 @@ export default function OnCallPage() {
     setLoading(true);
     setError("");
     try {
-      const [resolved, scheduleList, overrideList] = await Promise.all([
+      const [resolved, scheduleList, overrideList, escalationList] = await Promise.all([
         api.resolveOnCall(config.default_tenant || "default", partition),
         api.getOnCallSchedules(config.default_tenant || "default", partition),
         api.getOnCallOverrides(config.default_tenant || "default", partition),
+        api.getOnCallEscalations(config.default_tenant || "default", partition),
       ]);
       setResolution(resolved);
       setSchedules(scheduleList.schedules ?? []);
       setOverrides(overrideList.overrides ?? []);
+      setEscalations(escalationList.escalations ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load on-call state");
     } finally {
@@ -161,6 +176,54 @@ export default function OnCallPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete schedule");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const beginEscalation = (escalation: OnCallEscalation) => {
+    setEscalationDraft(escalation);
+    setEscalationText(JSON.stringify(escalation, null, 2));
+  };
+
+  const saveEscalation = async () => {
+    if (!escalationDraft || !partition) return;
+    let parsed: OnCallEscalation;
+    try {
+      parsed = JSON.parse(escalationText);
+    } catch (err) {
+      setError(`Escalation JSON is invalid: ${err instanceof Error ? err.message : "parse error"}`);
+      return;
+    }
+    if (!parsed.id?.trim()) {
+      setError("Escalation needs an id");
+      return;
+    }
+    parsed.partition = partition;
+    setSaving(true);
+    setError("");
+    try {
+      await api.putOnCallEscalation(config.default_tenant || "default", partition, parsed);
+      setNotice("Escalation policy saved");
+      setEscalationDraft(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save escalation policy");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeEscalation = async (escalation: OnCallEscalation) => {
+    setSaving(true);
+    setError("");
+    try {
+      await api.deleteOnCallEscalation(config.default_tenant || "default", partition, escalation.id);
+      setNotice(`Escalation ${escalation.id} deleted`);
+      if (escalationDraft?.id === escalation.id) setEscalationDraft(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete escalation policy");
     } finally {
       setSaving(false);
     }
@@ -413,6 +476,65 @@ export default function OnCallPage() {
           )}
         </section>
       </div>
+
+      <section className="rounded-lg border border-slate-800 bg-slate-900/50">
+        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-100">Escalation policies</h2>
+            <p className="text-[11px] text-slate-500">
+              Steps page the target and may dispatch a Guardian runbook via <code>target.runbook</code>.
+            </p>
+          </div>
+          <button type="button" className="btn text-xs" onClick={() => beginEscalation(blankEscalation(partition))}>
+            <Plus size={12} /> New policy
+          </button>
+        </div>
+        <div className="divide-y divide-slate-800">
+          {escalations.length === 0 && <p className="px-4 py-6 text-xs text-slate-500">No escalation policies for this partition.</p>}
+          {escalations.map((escalation) => (
+            <button
+              key={escalation.id}
+              type="button"
+              onClick={() => beginEscalation({ ...escalation })}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-800/40"
+            >
+              <CalendarClock size={15} className="text-slate-500" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-medium text-slate-200">{escalation.id}</span>
+                <span className="block text-[10px] text-slate-500">
+                  {escalation.steps?.length ?? 0} steps
+                  {escalation.repeat ? ` · repeat ${escalation.repeat}` : ""}
+                  {escalation.until ? ` · until ${escalation.until}` : ""}
+                </span>
+              </span>
+              <Trash2
+                size={14}
+                className="text-slate-500 hover:text-rose-300"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void removeEscalation(escalation);
+                }}
+              />
+            </button>
+          ))}
+        </div>
+        {escalationDraft && (
+          <div className="border-t border-slate-800 p-4 space-y-3">
+            <textarea
+              value={escalationText}
+              onChange={(event) => setEscalationText(event.target.value)}
+              className="h-64 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[11px] text-slate-300"
+              spellCheck={false}
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn text-xs" onClick={() => setEscalationDraft(null)}>Cancel</button>
+              <button type="button" className="btn btn--primary text-xs" disabled={saving} onClick={() => void saveEscalation()}>
+                {saving ? "Saving…" : "Save policy"}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

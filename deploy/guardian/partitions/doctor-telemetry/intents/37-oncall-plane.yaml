@@ -21,6 +21,8 @@ spec:
           DOCTOR_ONCALL_HTTP_ADDR: :18083
           DOCTOR_ONCALL_STORE_ROOT: /doctor/v1/oncall
           DOCTOR_ONCALL_DEFAULT_TENANT: default
+          DOCTOR_ONCALL_GUARDIAN_URL: http://host.docker.internal:8090
+          DOCTOR_ONCALL_GUARDIAN_TOKEN: dev-guardian-token
           DOCTOR_MONOFS_LOGENGINE_ADDR: host.docker.internal:9090
           # Dev-only token; override in production with a Guardian-issued token
           # that may read/write /doctor/**.

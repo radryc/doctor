@@ -80,12 +80,38 @@ type PagerFunc func(ctx context.Context, req PageRequest) error
 // Page implements Pager.
 func (f PagerFunc) Page(ctx context.Context, req PageRequest) error { return f(ctx, req) }
 
+// RunbookRequest asks the Guardian runbook service to start a run.
+type RunbookRequest struct {
+	Tenant           string
+	Partition        string
+	PolicyID         string
+	AlertFingerprint string
+	Step             int
+	StepAttempt      int
+	Runbook          string
+	Parameters       map[string]string
+}
+
+// RunbookDispatcher starts a Guardian runbook from an escalation step.
+type RunbookDispatcher interface {
+	DispatchRunbook(ctx context.Context, req RunbookRequest) error
+}
+
+// RunbookDispatcherFunc adapts a function to RunbookDispatcher.
+type RunbookDispatcherFunc func(ctx context.Context, req RunbookRequest) error
+
+// DispatchRunbook implements RunbookDispatcher.
+func (f RunbookDispatcherFunc) DispatchRunbook(ctx context.Context, req RunbookRequest) error {
+	return f(ctx, req)
+}
+
 // Engine advances escalations through policies using durable step timers.
 type Engine struct {
 	Timers     TimerStore
 	Policies   *Store
 	Pager      Pager
 	Resolver   Resolver
+	Runbook    RunbookDispatcher
 	Now        func() time.Time
 	MaxRepeats int
 	Logger     *log.Logger
@@ -197,6 +223,30 @@ func (e *Engine) Scan(ctx context.Context) (int, error) {
 			if err := e.Pager.Page(ctx, req); err != nil {
 				e.logger().Printf("oncall: page failed for %s/%s/%d: %v",
 					esc.Partition, esc.AlertFingerprint, esc.Step, err)
+				continue // retry on the next scan (at-least-once)
+			}
+		}
+		if step.Target.Runbook != "" && e.Runbook != nil {
+			params := map[string]string{
+				"partition":   esc.Partition,
+				"fingerprint": esc.AlertFingerprint,
+				"policy":      esc.PolicyID,
+				"severity":    esc.Severity,
+				"step":        fmt.Sprintf("%d", esc.Step),
+			}
+			for key, value := range esc.Labels {
+				if key != "" && value != "" {
+					params["label."+key] = value
+				}
+			}
+			if err := e.Runbook.DispatchRunbook(ctx, RunbookRequest{
+				Tenant: esc.Tenant, Partition: esc.Partition, PolicyID: esc.PolicyID,
+				AlertFingerprint: esc.AlertFingerprint, Step: esc.Step,
+				StepAttempt: esc.StepAttempt + 1, Runbook: step.Target.Runbook,
+				Parameters: params,
+			}); err != nil {
+				e.logger().Printf("oncall: runbook dispatch failed for %s/%s/%d (%s): %v",
+					esc.Partition, esc.AlertFingerprint, esc.Step, step.Target.Runbook, err)
 				continue // retry on the next scan (at-least-once)
 			}
 		}

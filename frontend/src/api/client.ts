@@ -76,6 +76,8 @@ import type {
   OnCallScheduleList,
   OnCallOverride,
   OnCallOverrideList,
+  OnCallEscalation,
+  OnCallEscalationList,
 } from "../types/oncall";
 
 // trackedFetch emits request start/end events so the shell can display a
@@ -672,6 +674,24 @@ export const api = {
   deleteOnCallOverride: (tenant: string, partition: string, id: string) =>
     fetchJSON<{ ok: boolean; id: string }>(
       `/v1/oncall/overrides/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "DELETE"
+    ),
+
+  getOnCallEscalations: (tenant: string, partition: string) =>
+    fetchJSON<OnCallEscalationList>(
+      `/v1/oncall/escalations?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  putOnCallEscalation: (tenant: string, partition: string, escalation: OnCallEscalation) =>
+    fetchJSONBody<OnCallEscalation>(
+      `/v1/oncall/escalations/${encodeURIComponent(escalation.id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "PUT",
+      escalation
+    ),
+
+  deleteOnCallEscalation: (tenant: string, partition: string, id: string) =>
+    fetchJSON<{ ok: boolean; id: string }>(
+      `/v1/oncall/escalations/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
       "DELETE"
     ),
 

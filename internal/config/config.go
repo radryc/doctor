@@ -579,6 +579,8 @@ type OnCallConfig struct {
 	Provider        string
 	StaticUser      string
 	RunbookURL      string
+	GuardianURL     string
+	GuardianToken   string
 	ProviderTimeout time.Duration
 
 	GoAlertBaseURL   string

@@ -61,3 +61,33 @@ export interface OnCallScheduleList {
 export interface OnCallOverrideList {
   overrides: OnCallOverride[];
 }
+
+export interface OnCallTarget {
+  schedule?: string;
+  user?: string;
+  channel?: string;
+  notify?: string[];
+  runbook?: string;
+}
+
+export interface OnCallStep {
+  delay: string;
+  target: OnCallTarget;
+}
+
+export interface OnCallEscalation {
+  version: number;
+  id: string;
+  tenant?: string;
+  partition?: string;
+  match?: { severity?: string; labels?: Record<string, string> };
+  steps: OnCallStep[];
+  repeat?: string;
+  until?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface OnCallEscalationList {
+  escalations: OnCallEscalation[];
+}

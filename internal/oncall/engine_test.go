@@ -249,3 +249,52 @@ func BenchmarkEngineScan(b *testing.B) {
 		_, _ = e.Scan(context.Background())
 	}
 }
+
+func TestEngineDispatchesRunbook(t *testing.T) {
+	e, pager, _, policies := newEngine(t)
+	var got RunbookRequest
+	e.Runbook = RunbookDispatcherFunc(func(_ context.Context, req RunbookRequest) error {
+		got = req
+		return nil
+	})
+	policy := EscalationPolicy{
+		ID: "p-runbook", Tenant: "default", Partition: "platform",
+		Steps: []Step{{Delay: "0m", Target: Target{Schedule: "primary", Runbook: "restart-api"}}},
+	}
+	putPolicy(t, policies, policy)
+	if _, err := e.Start(context.Background(), policy, AlertRef{
+		Tenant: "default", Partition: "platform", Fingerprint: "fp-rb", Severity: "critical",
+		Labels: map[string]string{"alertname": "HighErrors"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := e.Scan(context.Background()); err != nil || n != 1 {
+		t.Fatalf("scan n=%d err=%v", n, err)
+	}
+	if pager.count() != 1 {
+		t.Fatalf("pager count = %d", pager.count())
+	}
+	if got.Runbook != "restart-api" || got.Partition != "platform" || got.AlertFingerprint != "fp-rb" {
+		t.Fatalf("dispatch = %+v", got)
+	}
+	if got.Parameters["label.alertname"] != "HighErrors" || got.Parameters["policy"] != "p-runbook" {
+		t.Fatalf("parameters = %+v", got.Parameters)
+	}
+}
+
+func TestEscalationRunbookTargetValidates(t *testing.T) {
+	policy := EscalationPolicy{
+		ID: "p", Tenant: "default", Partition: "platform",
+		Steps: []Step{{Delay: "0m", Target: Target{Runbook: "restart-api"}}},
+	}
+	if err := policy.Validate(); err != nil {
+		t.Fatalf("runbook-only target rejected: %v", err)
+	}
+	empty := EscalationPolicy{
+		ID: "p", Tenant: "default", Partition: "platform",
+		Steps: []Step{{Delay: "0m", Target: Target{}}},
+	}
+	if err := empty.Validate(); err == nil {
+		t.Fatal("empty target should be rejected")
+	}
+}

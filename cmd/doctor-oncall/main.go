@@ -109,6 +109,10 @@ func main() {
 		MaxRepeats: 10,
 		Logger:     log.Default(),
 	}
+	if strings.TrimSpace(cfg.GuardianURL) != "" {
+		engine.Runbook = newGuardianRunbookDispatcher(cfg.GuardianURL, cfg.GuardianToken, nil)
+		log.Printf("on-call runbook dispatch enabled via %s", cfg.GuardianURL)
+	}
 	go func() {
 		ticker := time.NewTicker(5 * time.Second)
 		defer ticker.Stop()
