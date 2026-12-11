@@ -1,8 +1,8 @@
-// Command doctor-oncall resolves who is on call for a schedule.
+// Command doctor-oncall resolves who is on call and runs escalation policies.
 //
-// Phase 0 is read-only: it serves GET endpoints for schedules, overrides,
-// escalation policies, and the current responder. Mutations and the escalation
-// timer engine ship in later phases behind the same API surface.
+// It serves schedules, overrides, escalation policies, the current responder,
+// escalation trigger/ack endpoints, and native schedule/override/escalation
+// CRUD.
 package main
 
 import (
@@ -21,6 +21,7 @@ import (
 	"github.com/radryc/doctor/internal/auth"
 	"github.com/radryc/doctor/internal/config"
 	"github.com/radryc/doctor/internal/oncall"
+	doctorstore "github.com/radryc/doctor/internal/store"
 	monofsstore "github.com/radryc/doctor/internal/store/monofs"
 	"github.com/radryc/doctor/internal/telemetry"
 	"github.com/radryc/doctor/internal/tlsconfig"
@@ -170,6 +171,7 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("/v1/oncall/schedules", s.handleSchedules)
 	mux.HandleFunc("/v1/oncall/schedules/", s.handleSchedule)
 	mux.HandleFunc("/v1/oncall/overrides", s.handleOverrides)
+	mux.HandleFunc("/v1/oncall/overrides/", s.handleOverride)
 	mux.HandleFunc("/v1/oncall/escalations", s.handleEscalations)
 	mux.HandleFunc("/v1/oncall/escalations/", s.handleEscalation)
 	mux.HandleFunc("/v1/oncall/ack/", s.handleAck)
@@ -230,114 +232,281 @@ func (s *server) handleResolve(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleSchedules(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	tenant, partition := s.scope(r)
-	list, err := s.store.ListSchedules(r.Context(), tenant, partition)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+	switch r.Method {
+	case http.MethodGet:
+		list, err := s.store.ListSchedules(r.Context(), tenant, partition)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"schedules": list})
+	case http.MethodPost:
+		var sched oncall.Schedule
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&sched); err != nil {
+			writeError(w, http.StatusBadRequest, "decode body: "+err.Error())
+			return
+		}
+		if sched.Tenant == "" {
+			sched.Tenant = tenant
+		}
+		if sched.Partition == "" {
+			sched.Partition = partition
+		}
+		if err := s.store.PutSchedule(r.Context(), sched, "absent"); err != nil {
+			writeWriteError(w, err)
+			return
+		}
+		writeJSON(w, sched)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
-	writeJSON(w, map[string]any{"schedules": list})
 }
 
 func (s *server) handleSchedule(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	tenant, partition := s.scope(r)
 	id := strings.TrimPrefix(r.URL.Path, "/v1/oncall/schedules/")
 	if id == "" {
 		writeError(w, http.StatusBadRequest, "schedule id is required")
 		return
 	}
-	sched, _, err := s.store.GetSchedule(r.Context(), tenant, partition, id)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+	switch r.Method {
+	case http.MethodGet:
+		sched, _, err := s.store.GetSchedule(r.Context(), tenant, partition, id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if sched == nil {
+			writeError(w, http.StatusNotFound, "schedule not found")
+			return
+		}
+		writeJSON(w, sched)
+	case http.MethodPut:
+		var sched oncall.Schedule
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&sched); err != nil {
+			writeError(w, http.StatusBadRequest, "decode body: "+err.Error())
+			return
+		}
+		sched.ID = id
+		if sched.Tenant == "" {
+			sched.Tenant = tenant
+		}
+		if sched.Partition == "" {
+			sched.Partition = partition
+		}
+		_, version, err := s.store.GetSchedule(r.Context(), sched.Tenant, sched.Partition, id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if err := s.store.PutSchedule(r.Context(), sched, version); err != nil {
+			writeWriteError(w, err)
+			return
+		}
+		writeJSON(w, sched)
+	case http.MethodDelete:
+		if err := s.store.DeleteSchedule(r.Context(), tenant, partition, id); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "id": id})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
-	if sched == nil {
-		writeError(w, http.StatusNotFound, "schedule not found")
-		return
-	}
-	writeJSON(w, sched)
 }
 
 func (s *server) handleOverrides(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	tenant, partition := s.scope(r)
-	list, err := s.store.ListOverrides(r.Context(), tenant, partition)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+	switch r.Method {
+	case http.MethodGet:
+		list, err := s.store.ListOverrides(r.Context(), tenant, partition)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		// Optional window filter: from/to inclusive of any overlapping override.
+		if raw := strings.TrimSpace(r.URL.Query().Get("from")); raw != "" {
+			if from, err := time.Parse(time.RFC3339, raw); err == nil {
+				filtered := list[:0]
+				for _, ov := range list {
+					if ov.To.After(from) {
+						filtered = append(filtered, ov)
+					}
+				}
+				list = filtered
+			}
+		}
+		if raw := strings.TrimSpace(r.URL.Query().Get("to")); raw != "" {
+			if to, err := time.Parse(time.RFC3339, raw); err == nil {
+				filtered := list[:0]
+				for _, ov := range list {
+					if ov.From.Before(to) {
+						filtered = append(filtered, ov)
+					}
+				}
+				list = filtered
+			}
+		}
+		writeJSON(w, map[string]any{"overrides": list})
+	case http.MethodPost:
+		var ov oncall.Override
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&ov); err != nil {
+			writeError(w, http.StatusBadRequest, "decode body: "+err.Error())
+			return
+		}
+		if ov.Tenant == "" {
+			ov.Tenant = tenant
+		}
+		if ov.Partition == "" {
+			ov.Partition = partition
+		}
+		if err := s.store.PutOverride(r.Context(), ov, "absent"); err != nil {
+			writeWriteError(w, err)
+			return
+		}
+		writeJSON(w, ov)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *server) handleOverride(w http.ResponseWriter, r *http.Request) {
+	tenant, partition := s.scope(r)
+	id := strings.TrimPrefix(r.URL.Path, "/v1/oncall/overrides/")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "override id is required")
 		return
 	}
-	// Optional window filter: from/to inclusive of any overlapping override.
-	if raw := strings.TrimSpace(r.URL.Query().Get("from")); raw != "" {
-		if from, err := time.Parse(time.RFC3339, raw); err == nil {
-			filtered := list[:0]
-			for _, ov := range list {
-				if ov.To.After(from) {
-					filtered = append(filtered, ov)
-				}
-			}
-			list = filtered
+	switch r.Method {
+	case http.MethodGet:
+		ov, _, err := s.store.GetOverride(r.Context(), tenant, partition, id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
 		}
-	}
-	if raw := strings.TrimSpace(r.URL.Query().Get("to")); raw != "" {
-		if to, err := time.Parse(time.RFC3339, raw); err == nil {
-			filtered := list[:0]
-			for _, ov := range list {
-				if ov.From.Before(to) {
-					filtered = append(filtered, ov)
-				}
-			}
-			list = filtered
+		if ov == nil {
+			writeError(w, http.StatusNotFound, "override not found")
+			return
 		}
+		writeJSON(w, ov)
+	case http.MethodPut:
+		var ov oncall.Override
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&ov); err != nil {
+			writeError(w, http.StatusBadRequest, "decode body: "+err.Error())
+			return
+		}
+		ov.ID = id
+		if ov.Tenant == "" {
+			ov.Tenant = tenant
+		}
+		if ov.Partition == "" {
+			ov.Partition = partition
+		}
+		_, version, err := s.store.GetOverride(r.Context(), ov.Tenant, ov.Partition, id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if err := s.store.PutOverride(r.Context(), ov, version); err != nil {
+			writeWriteError(w, err)
+			return
+		}
+		writeJSON(w, ov)
+	case http.MethodDelete:
+		if err := s.store.DeleteOverride(r.Context(), tenant, partition, id); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "id": id})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
-	writeJSON(w, map[string]any{"overrides": list})
 }
 
 func (s *server) handleEscalations(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	tenant, partition := s.scope(r)
-	list, err := s.store.ListEscalations(r.Context(), tenant, partition)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+	switch r.Method {
+	case http.MethodGet:
+		list, err := s.store.ListEscalations(r.Context(), tenant, partition)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"escalations": list})
+	case http.MethodPost:
+		var policy oncall.EscalationPolicy
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&policy); err != nil {
+			writeError(w, http.StatusBadRequest, "decode body: "+err.Error())
+			return
+		}
+		if policy.Tenant == "" {
+			policy.Tenant = tenant
+		}
+		if policy.Partition == "" {
+			policy.Partition = partition
+		}
+		if err := s.store.PutEscalation(r.Context(), policy, "absent"); err != nil {
+			writeWriteError(w, err)
+			return
+		}
+		writeJSON(w, policy)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
-	writeJSON(w, map[string]any{"escalations": list})
 }
 
 func (s *server) handleEscalation(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	tenant, partition := s.scope(r)
 	id := strings.TrimPrefix(r.URL.Path, "/v1/oncall/escalations/")
 	if id == "" {
 		writeError(w, http.StatusBadRequest, "escalation id is required")
 		return
 	}
-	policy, _, err := s.store.GetEscalation(r.Context(), tenant, partition, id)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+	switch r.Method {
+	case http.MethodGet:
+		policy, _, err := s.store.GetEscalation(r.Context(), tenant, partition, id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if policy == nil {
+			writeError(w, http.StatusNotFound, "escalation not found")
+			return
+		}
+		writeJSON(w, policy)
+	case http.MethodPut:
+		var policy oncall.EscalationPolicy
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&policy); err != nil {
+			writeError(w, http.StatusBadRequest, "decode body: "+err.Error())
+			return
+		}
+		policy.ID = id
+		if policy.Tenant == "" {
+			policy.Tenant = tenant
+		}
+		if policy.Partition == "" {
+			policy.Partition = partition
+		}
+		_, version, err := s.store.GetEscalation(r.Context(), policy.Tenant, policy.Partition, id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if err := s.store.PutEscalation(r.Context(), policy, version); err != nil {
+			writeWriteError(w, err)
+			return
+		}
+		writeJSON(w, policy)
+	case http.MethodDelete:
+		if err := s.store.DeleteEscalation(r.Context(), tenant, partition, id); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "id": id})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
-	if policy == nil {
-		writeError(w, http.StatusNotFound, "escalation not found")
-		return
-	}
-	writeJSON(w, policy)
 }
 
 func pagerLog(_ context.Context, req oncall.PageRequest) error {
@@ -461,6 +630,14 @@ func writeResolveError(w http.ResponseWriter, err error) {
 func writeJSON(w http.ResponseWriter, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeWriteError(w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	if errors.Is(err, doctorstore.ErrConflict) {
+		status = http.StatusConflict
+	}
+	writeError(w, status, err.Error())
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {

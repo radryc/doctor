@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/radryc/doctor/internal/alerting"
@@ -52,6 +53,99 @@ func TestHandleTrigger(t *testing.T) {
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandleScheduleCRUD(t *testing.T) {
+	srv, _ := testOncallServer(t)
+
+	create := `{"id":"platform","tenant":"default","partition":"p","timezone":"UTC","rotations":[{"id":"r","users":["alice","bob"],"start":"2026-01-01T00:00:00Z","duration":"168h"}]}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/oncall/schedules", strings.NewReader(create))
+	rec := httptest.NewRecorder()
+	srv.handleSchedules(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/v1/oncall/schedules/platform?partition=p", nil)
+	rec = httptest.NewRecorder()
+	srv.handleSchedule(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get = %d %s", rec.Code, rec.Body.String())
+	}
+
+	update := `{"timezone":"UTC","rotations":[{"id":"r2","users":["carol"],"start":"2026-01-01T00:00:00Z","duration":"168h"}]}`
+	req = httptest.NewRequest(http.MethodPut, "/v1/oncall/schedules/platform?partition=p", strings.NewReader(update))
+	rec = httptest.NewRecorder()
+	srv.handleSchedule(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update = %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodDelete, "/v1/oncall/schedules/platform?partition=p", nil)
+	rec = httptest.NewRecorder()
+	srv.handleSchedule(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/v1/oncall/schedules/platform?partition=p", nil)
+	rec = httptest.NewRecorder()
+	srv.handleSchedule(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("get-after-delete = %d, want 404", rec.Code)
+	}
+}
+
+func TestHandleOverrideCRUD(t *testing.T) {
+	srv, _ := testOncallServer(t)
+
+	create := `{"id":"o1","schedule":"platform","user":"carol","from":"2026-12-20T00:00:00Z","to":"2026-12-27T00:00:00Z","reason":"vacation","createdBy":"alice"}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/oncall/overrides?partition=p", strings.NewReader(create))
+	rec := httptest.NewRecorder()
+	srv.handleOverrides(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/v1/oncall/overrides/o1?partition=p", nil)
+	rec = httptest.NewRecorder()
+	srv.handleOverride(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get = %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodDelete, "/v1/oncall/overrides/o1?partition=p", nil)
+	rec = httptest.NewRecorder()
+	srv.handleOverride(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandleEscalationCRUD(t *testing.T) {
+	srv, _ := testOncallServer(t)
+
+	create := `{"id":"e1","steps":[{"delay":"0m","target":{"channel":"x"}}]}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/oncall/escalations?partition=p", strings.NewReader(create))
+	rec := httptest.NewRecorder()
+	srv.handleEscalations(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/v1/oncall/escalations/e1?partition=p", nil)
+	rec = httptest.NewRecorder()
+	srv.handleEscalation(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get = %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodDelete, "/v1/oncall/escalations/e1?partition=p", nil)
+	rec = httptest.NewRecorder()
+	srv.handleEscalation(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Body.String())
 	}
 }
 
