@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os/signal"
@@ -98,7 +99,33 @@ func main() {
 		log.Fatalf("select on-call provider: %v", err)
 	}
 
-	srv := &server{cfg: cfg, store: store, resolver: resolver}
+	timers := oncall.NewMonoFSTimerStore(files, cfg.MonoFSToken, cfg.StoreRoot)
+	engine := &oncall.Engine{
+		Timers:     timers,
+		Policies:   store,
+		Resolver:   resolver,
+		Pager:      oncall.PagerFunc(pagerLog),
+		MaxRepeats: 10,
+		Logger:     log.Default(),
+	}
+	go func() {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if n, err := engine.Scan(ctx); err != nil {
+					log.Printf("oncall: scan: %v", err)
+				} else if n > 0 {
+					log.Printf("oncall: fired %d escalation steps", n)
+				}
+			}
+		}
+	}()
+
+	srv := &server{cfg: cfg, store: store, resolver: resolver, engine: engine}
 	handler := srv.handler()
 
 	httpServer := &http.Server{
@@ -128,6 +155,7 @@ type server struct {
 	cfg      config.OnCallConfig
 	store    *oncall.Store
 	resolver oncall.Resolver
+	engine   *oncall.Engine
 }
 
 func (s *server) handler() http.Handler {
@@ -144,6 +172,8 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("/v1/oncall/overrides", s.handleOverrides)
 	mux.HandleFunc("/v1/oncall/escalations", s.handleEscalations)
 	mux.HandleFunc("/v1/oncall/escalations/", s.handleEscalation)
+	mux.HandleFunc("/v1/oncall/ack/", s.handleAck)
+	mux.HandleFunc("/v1/oncall/trigger", s.handleTrigger)
 
 	verifiers := make([]authz.TokenVerifier, 0, 1)
 	if strings.TrimSpace(s.cfg.ServiceToken) != "" {
@@ -308,6 +338,107 @@ func (s *server) handleEscalation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, policy)
+}
+
+func pagerLog(_ context.Context, req oncall.PageRequest) error {
+	log.Printf("oncall: page policy=%s partition=%s alert=%s step=%d user=%q notify=%v",
+		req.PolicyID, req.Partition, req.AlertFingerprint, req.Step, req.ResolvedUser, req.Target.Notify)
+	return nil
+}
+
+func (s *server) handleAck(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if s.engine == nil {
+		writeError(w, http.StatusServiceUnavailable, "escalation engine unavailable")
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "read body: "+err.Error())
+		return
+	}
+	if s.cfg.AckSecret != "" {
+		signature := r.Header.Get("X-Doctor-Signature")
+		if signature == "" {
+			signature = r.Header.Get("X-Signature")
+		}
+		if !oncall.VerifyHMAC(s.cfg.AckSecret, body, signature) {
+			writeError(w, http.StatusUnauthorized, "invalid signature")
+			return
+		}
+	}
+	payload, err := oncall.ParseAck(body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	fingerprint := strings.TrimPrefix(r.URL.Path, "/v1/oncall/ack/")
+	if fingerprint == "" {
+		fingerprint = payload.Fingerprint
+	}
+	tenant, partition := s.scope(r)
+	var ackErr error
+	switch payload.Action {
+	case "resolve":
+		ackErr = s.engine.Resolve(r.Context(), tenant, partition, fingerprint)
+	case "silence":
+		ackErr = s.engine.Silence(r.Context(), tenant, partition, fingerprint)
+	default:
+		ackErr = s.engine.Ack(r.Context(), tenant, partition, fingerprint, payload.Actor)
+	}
+	if ackErr != nil {
+		writeResolveError(w, ackErr)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "fingerprint": fingerprint, "action": payload.Action})
+}
+
+func (s *server) handleTrigger(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if s.engine == nil {
+		writeError(w, http.StatusServiceUnavailable, "escalation engine unavailable")
+		return
+	}
+	var body struct {
+		Tenant      string            `json:"tenant"`
+		Partition   string            `json:"partition"`
+		Policy      string            `json:"policy"`
+		Fingerprint string            `json:"fingerprint"`
+		Severity    string            `json:"severity"`
+		Labels      map[string]string `json:"labels"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "decode body: "+err.Error())
+		return
+	}
+	tenant := strings.TrimSpace(body.Tenant)
+	if tenant == "" {
+		tenant = s.cfg.DefaultTenant
+	}
+	policy, err := s.store.GetPolicy(r.Context(), tenant, body.Partition, body.Policy)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if policy == nil {
+		writeError(w, http.StatusNotFound, "policy not found")
+		return
+	}
+	esc, err := s.engine.Start(r.Context(), *policy, oncall.AlertRef{
+		Tenant: tenant, Partition: body.Partition,
+		Fingerprint: body.Fingerprint, Severity: body.Severity, Labels: body.Labels,
+	})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, esc)
 }
 
 func (s *server) scope(r *http.Request) (tenant, partition string) {

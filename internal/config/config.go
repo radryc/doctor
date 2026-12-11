@@ -585,6 +585,7 @@ type OnCallConfig struct {
 	FCBToken         string
 	PagerDutyBaseURL string
 	PagerDutyToken   string
+	AckSecret        string
 }
 
 // LoadOnCall loads the doctor-oncall configuration from the environment.
@@ -617,6 +618,7 @@ func LoadOnCall(service string) OnCallConfig {
 		FCBToken:         envString("DOCTOR_ONCALL_FCB_TOKEN", ""),
 		PagerDutyBaseURL: envString("DOCTOR_ONCALL_PAGERDUTY_URL", "https://api.pagerduty.com"),
 		PagerDutyToken:   envString("DOCTOR_ONCALL_PAGERDUTY_TOKEN", ""),
+		AckSecret:        envString("DOCTOR_ONCALL_ACK_SECRET", ""),
 	}
 }
 

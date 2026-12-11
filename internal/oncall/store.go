@@ -296,6 +296,12 @@ func (s *Store) ListEscalations(ctx context.Context, tenant, partition string) (
 	return out, nil
 }
 
+// GetPolicy loads an escalation policy by id (used by the escalation engine).
+func (s *Store) GetPolicy(ctx context.Context, tenant, partition, id string) (*EscalationPolicy, error) {
+	policy, _, err := s.GetEscalation(ctx, tenant, partition, id)
+	return policy, err
+}
+
 // GetEscalation loads one escalation policy and its version token.
 func (s *Store) GetEscalation(ctx context.Context, tenant, partition, id string) (*EscalationPolicy, string, error) {
 	path := s.escalationPath(tenant, partition, id)
