@@ -21,11 +21,13 @@ func TestAlertDefinitionsIncludesRulesGuardianAndUnmanaged(t *testing.T) {
 		Tenant:    "default",
 		Partition: "payments",
 		Interval:  Duration(time.Minute),
-		Rules: []AlertRule{{
-			Alert: "CheckoutErrors",
-			Mode:  ModeGuided,
-			Spec:  spec,
-		}},
+		Rules: []AlertRule{
+			{Alert: "CheckoutErrors", Mode: ModeGuided, Spec: spec},
+			{
+				Alert: "LogErrors", Kind: string(KindLog), Mode: "log",
+				Log: &LogRuleSpec{Selector: `{service="checkout"} |= "error"`, Condition: RecordCondition{Type: CondCount, Operator: "gt", Threshold: 5}},
+			},
+		},
 	}}}
 	if err := store.PutRuleGroup(ctx, "default", "payments", "checkout", file); err != nil {
 		t.Fatalf("PutRuleGroup: %v", err)
@@ -70,6 +72,14 @@ func TestAlertDefinitionsIncludesRulesGuardianAndUnmanaged(t *testing.T) {
 	byName := map[string]AlertDefinition{}
 	for _, def := range response.Definitions {
 		byName[def.Name] = def
+	}
+
+	logRule, ok := byName["LogErrors"]
+	if !ok {
+		t.Fatal("LogErrors definition missing")
+	}
+	if logRule.Engine != "log" || logRule.Expr != `{service="checkout"} |= "error"` {
+		t.Fatalf("log definition = %+v", logRule)
 	}
 
 	rule, ok := byName["CheckoutErrors"]

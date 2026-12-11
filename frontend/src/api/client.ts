@@ -67,6 +67,8 @@ import type {
   AlertSpec,
   RoutingOverviewResponse,
   AlertSummaryResponse,
+  LogRuleSpec,
+  TraceRuleSpec,
 } from "../types/alerts";
 
 // trackedFetch emits request start/end events so the shell can display a
@@ -557,7 +559,13 @@ export const api = {
   previewAlertRule: (
     tenant: string,
     partition: string,
-    body: { spec?: AlertSpec; expr?: string }
+    body: {
+      kind?: string;
+      spec?: AlertSpec;
+      expr?: string;
+      log?: LogRuleSpec;
+      trace?: TraceRuleSpec;
+    }
   ) =>
     fetchJSONBody<AlertPreviewResponse>(
       `/v1/alerts/rules/preview?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,

@@ -728,6 +728,7 @@ func (a *API) handleRules(w http.ResponseWriter, r *http.Request) {
 	}
 	type ruleSummary struct {
 		Alert    string   `json:"alert"`
+		Kind     string   `json:"kind,omitempty"`
 		Mode     string   `json:"mode,omitempty"`
 		Signal   string   `json:"signal,omitempty"`
 		Severity string   `json:"severity,omitempty"`
@@ -755,9 +756,15 @@ func (a *API) handleRules(w http.ResponseWriter, r *http.Request) {
 			interval = formatDuration(group.IntervalOrDefault())
 			rules = len(group.Rules)
 			for _, rule := range group.Rules {
+				kind := string(rule.KindOrDefault())
+				mode := rule.ModeOrDefault()
+				if kind != string(KindPromQL) {
+					mode = kind
+				}
 				alerts = append(alerts, ruleSummary{
 					Alert:    rule.Alert,
-					Mode:     rule.ModeOrDefault(),
+					Kind:     kind,
+					Mode:     mode,
 					Signal:   rule.Annotations["sentinel.signal"],
 					Severity: rule.Labels["severity"],
 					Notify:   append([]string(nil), rule.Notify...),
@@ -877,16 +884,65 @@ func (a *API) handleRulePreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	if a.Service.Querier == nil {
-		writeError(w, http.StatusServiceUnavailable, "query backend is not configured")
-		return
-	}
 	var req struct {
-		Spec *AlertSpec `json:"spec"`
-		Expr string     `json:"expr"`
+		Kind  string         `json:"kind"`
+		Spec  *AlertSpec     `json:"spec"`
+		Expr  string         `json:"expr"`
+		Log   *LogRuleSpec   `json:"log"`
+		Trace *TraceRuleSpec `json:"trace"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	switch strings.ToLower(strings.TrimSpace(req.Kind)) {
+	case string(KindLog):
+		if req.Log == nil {
+			writeError(w, http.StatusBadRequest, "log rule spec is required")
+			return
+		}
+		if err := req.Log.Validate(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if a.Service.CountQuerier == nil {
+			writeError(w, http.StatusServiceUnavailable, "count backend is not configured")
+			return
+		}
+		fire, value, err := EvaluateLogRule(r.Context(), a.Service.CountQuerier, tenant, partition, *req.Log, a.now())
+		if err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"kind": "log", "expr": req.Log.Selector, "value": formatNumber(value), "wouldFire": fire,
+		})
+		return
+	case string(KindTrace):
+		if req.Trace == nil {
+			writeError(w, http.StatusBadRequest, "trace rule spec is required")
+			return
+		}
+		if err := req.Trace.Validate(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if a.Service.CountQuerier == nil {
+			writeError(w, http.StatusServiceUnavailable, "count backend is not configured")
+			return
+		}
+		fire, value, err := EvaluateTraceRule(r.Context(), a.Service.CountQuerier, tenant, partition, *req.Trace, a.now())
+		if err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"kind": "trace", "expr": req.Trace.Query, "value": formatNumber(value), "wouldFire": fire,
+		})
+		return
+	}
+	if a.Service.Querier == nil {
+		writeError(w, http.StatusServiceUnavailable, "query backend is not configured")
 		return
 	}
 	expr := strings.TrimSpace(req.Expr)
