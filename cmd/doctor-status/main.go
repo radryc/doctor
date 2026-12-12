@@ -635,6 +635,8 @@ func (s *server) handleCreateUpdate(w http.ResponseWriter, r *http.Request, page
 	if update.Published && update.PublishAt.After(now) {
 		// Scheduled publish: keep the explicit timestamp.
 	}
+	update.Body = status.SanitizeMarkdown(update.Body)
+	update.Incident = status.SanitizeMarkdown(update.Incident)
 	if err := s.store.PutUpdate(r.Context(), update); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -669,6 +671,8 @@ func (s *server) handleUpdateRoute(w http.ResponseWriter, r *http.Request, pageN
 			update.PublishAt = req.PublishAt
 		}
 		update.Author = s.author(r)
+		update.Body = status.SanitizeMarkdown(update.Body)
+		update.Incident = status.SanitizeMarkdown(update.Incident)
 		if err := s.store.PutUpdate(r.Context(), *update); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
@@ -825,8 +829,8 @@ func (s *server) setCacheHeaders(w http.ResponseWriter, public bool, body string
 
 func updateViewOf(update status.Update) updateView {
 	return updateView{
-		ID: update.ID, Incident: update.Incident, Status: update.Status,
-		Components: update.Components, Body: update.Body, Author: update.Author,
+		ID: update.ID, Incident: status.SanitizeMarkdown(update.Incident), Status: update.Status,
+		Components: update.Components, Body: status.SanitizeMarkdown(update.Body), Author: update.Author,
 		PublishAt: update.PublishAt, Published: update.Published,
 	}
 }

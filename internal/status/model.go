@@ -4,6 +4,7 @@ package status
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -254,7 +255,26 @@ func (m *Maintenance) Validate() error {
 	if !m.To.After(m.From) {
 		return fmt.Errorf("status: maintenance %q window is empty", m.ID)
 	}
+	m.Description = SanitizeMarkdown(m.Description)
 	return nil
+}
+
+var (
+	rawHTMLElement = regexp.MustCompile(`(?is)<\s*(script|style|iframe|object|embed|form)[^>]*>.*?<\s*/\s*(script|style|iframe|object|embed|form)\s*>`)
+	htmlTag        = regexp.MustCompile(`(?is)<\s*/?\s*[a-z][^>]*>`)
+	unsafeScheme   = regexp.MustCompile(`(?i)(javascript|vbscript|data):`)
+	controlChars   = regexp.MustCompile(`[\x00-\x08\x0b\x0c\x0e-\x1f]`)
+)
+
+// SanitizeMarkdown removes raw HTML, unsafe URL schemes, and control
+// characters from operator-authored incident bodies before they are stored or
+// served. Markdown syntax itself is preserved.
+func SanitizeMarkdown(input string) string {
+	out := rawHTMLElement.ReplaceAllString(input, "")
+	out = htmlTag.ReplaceAllString(out, "")
+	out = unsafeScheme.ReplaceAllString(out, "")
+	out = controlChars.ReplaceAllString(out, "")
+	return strings.TrimSpace(out)
 }
 
 // Validate checks a status update.
@@ -268,6 +288,8 @@ func (u *Update) Validate() error {
 	if !u.Status.Valid() {
 		return fmt.Errorf("status: update %q has invalid status %q", u.ID, u.Status)
 	}
+	u.Body = SanitizeMarkdown(u.Body)
+	u.Incident = SanitizeMarkdown(u.Incident)
 	if strings.TrimSpace(u.Body) == "" {
 		return fmt.Errorf("status: update %q requires a body", u.ID)
 	}

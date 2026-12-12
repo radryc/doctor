@@ -223,3 +223,18 @@ func TestGetPageToleratesVersionListingFailure(t *testing.T) {
 		t.Fatalf("version = %q, want degraded fallback", version)
 	}
 }
+
+func TestSanitizeMarkdown(t *testing.T) {
+	cases := map[string]string{
+		`<script>alert(1)</script>**ok**`:      `**ok**`,
+		`<b>bold</b> and <a href="x">link</a>`: `bold and link`,
+		`[click](javascript:alert(1))`:         `[click](alert(1))`,
+		"line\x00with\x07control":              "linewithcontrol",
+		`<iframe src="x"></iframe>safe`:        `safe`,
+	}
+	for input, want := range cases {
+		if got := SanitizeMarkdown(input); got != want {
+			t.Fatalf("SanitizeMarkdown(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
