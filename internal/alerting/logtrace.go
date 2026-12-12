@@ -55,6 +55,9 @@ type LogRuleSpec struct {
 	LabelAllowlist []string        `json:"labelAllowlist,omitempty" yaml:"labelAllowlist,omitempty"`
 	// RatioBase is the total selector for a ratio condition; matching/base.
 	RatioBase string `json:"ratioBase,omitempty" yaml:"ratioBase,omitempty"`
+	// Record writes the evaluated value as a derived metric instead of
+	// creating an alert.
+	Record string `json:"record,omitempty" yaml:"record,omitempty"`
 }
 
 // TraceRuleSpec is one trace-based alert rule.
@@ -88,7 +91,25 @@ func (s LogRuleSpec) Validate() error {
 	if s.Condition.Type == CondRatio && strings.TrimSpace(s.RatioBase) == "" {
 		return fmt.Errorf("alerting: log ratio rule requires ratioBase")
 	}
+	if record := strings.TrimSpace(s.Record); record != "" && !validMetricName(record) {
+		return fmt.Errorf("alerting: invalid recording metric name %q", record)
+	}
 	return validateRecordRule(s.Selector, s.Window, s.Condition, s.LabelAllowlist, "log")
+}
+
+func validMetricName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, char := range name {
+		switch {
+		case char >= 'a' && char <= 'z', char >= 'A' && char <= 'Z', char >= '0' && char <= '9':
+		case char == '_' || char == ':' || char == '.':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // Validate checks a trace rule.

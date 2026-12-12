@@ -7,11 +7,18 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/radryc/doctor/internal/segment"
 )
 
 // ErrNoData reports that the count backend has no data for the selector (as
 // opposed to a zero count). Rules surface it as the no_data alert state.
 var ErrNoData = errors.New("alerting: no data")
+
+// MetricWriter persists derived samples from log recording rules.
+type MetricWriter interface {
+	WriteMetrics(ctx context.Context, records []segment.MetricPointRecord) error
+}
 
 // evaluateRecordRule evaluates a log/trace rule and applies the same alert
 // lifecycle (For/KeepFiringFor) as a PromQL rule. v1 creates one alert per
@@ -51,6 +58,9 @@ func (s *Service) evaluateRecordRule(ctx context.Context, group RuleGroup, rule 
 		}
 		result.Error = err.Error()
 		return result
+	}
+	if rule.KindOrDefault() == KindLog && rule.Log != nil && strings.TrimSpace(rule.Log.Record) != "" {
+		return s.writeRecordMetric(ctx, group, rule, value, now)
 	}
 	if !fire {
 		s.resolveRuleAlerts(ctx, group, rule, now)
@@ -114,6 +124,32 @@ func (s *Service) evaluateRecordRule(ctx context.Context, group RuleGroup, rule 
 		return result
 	}
 	result.State = status
+	return result
+}
+
+func (s *Service) writeRecordMetric(ctx context.Context, group RuleGroup, rule AlertRule, value float64, now time.Time) RuleEvalResult {
+	result := RuleEvalResult{Tenant: group.Tenant, Partition: group.Partition, Group: group.Name, Rule: rule.Alert}
+	if s.RecordWriter == nil {
+		result.Error = "recording metric writer is not configured"
+		return result
+	}
+	attributes := map[string]string{
+		"rule": rule.Alert, "rule_group": group.Name, "partition": group.Partition, "source": "sentinel",
+	}
+	for key, val := range rule.Labels {
+		attributes[key] = val
+	}
+	record := segment.MetricPointRecord{
+		Tenant: group.Tenant, Partition: group.Partition,
+		MetricName: rule.Log.Record, Type: "gauge", MetricType: "gauge",
+		Timestamp: now, HasValue: true, Value: value, Attributes: attributes,
+	}
+	if err := s.RecordWriter.WriteMetrics(ctx, []segment.MetricPointRecord{record}); err != nil {
+		result.Error = err.Error()
+		return result
+	}
+	result.State = "recorded"
+	result.Samples = 1
 	return result
 }
 

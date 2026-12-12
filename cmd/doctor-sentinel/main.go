@@ -99,6 +99,13 @@ func main() {
 			}
 		},
 	}
+	if strings.TrimSpace(cfg.MonoFSLogEngineAddr) != "" && strings.TrimSpace(cfg.MonoFSToken) != "" {
+		if logEngine, err := monofsstore.NewLogEngineClientWithToken(ctx, cfg.MonoFSLogEngineAddr, cfg.MonoFSToken); err != nil {
+			log.Printf("sentinel: log recording rules disabled: %v", err)
+		} else {
+			service.RecordWriter = ruler.NewLogEngineWriter(logEngine)
+		}
+	}
 	sloService.Alerts = service
 	go func() {
 		ticker := time.NewTicker(time.Minute)

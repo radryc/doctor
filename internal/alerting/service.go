@@ -41,6 +41,7 @@ type Service struct {
 	Querier        Querier
 	// CountQuerier backs log/trace rules (kind: log|trace).
 	CountQuerier CountQuerier
+	RecordWriter MetricWriter
 	Logger       *log.Logger
 	Now          func() time.Time
 	// UIBaseURL is the browser-facing Doctor origin. When set, every alert

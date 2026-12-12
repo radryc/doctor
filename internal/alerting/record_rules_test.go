@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/radryc/doctor/internal/segment"
 )
 
 func TestEvaluateLogRuleCreatesAlert(t *testing.T) {
@@ -171,5 +173,51 @@ func TestRecordRuleNoData(t *testing.T) {
 	}
 	if alerts[0].Labels["reason"] != "no_data" {
 		t.Fatalf("labels = %+v", alerts[0].Labels)
+	}
+}
+
+type captureWriter struct{ records []segment.MetricPointRecord }
+
+func (c *captureWriter) WriteMetrics(_ context.Context, records []segment.MetricPointRecord) error {
+	c.records = append(c.records, records...)
+	return nil
+}
+
+func TestLogRecordingRuleWritesMetric(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")
+	writer := &captureWriter{}
+	svc := &Service{Store: store, DefaultTenant: "default", CountQuerier: &fakeCountQuerier{logs: 42}, RecordWriter: writer}
+	group := RuleGroup{Name: "logs", Tenant: "default", Partition: "api", Rules: []AlertRule{{
+		Kind:  string(KindLog),
+		Alert: "ApiLogsPerWindow",
+		Log: &LogRuleSpec{
+			Selector:  `{service="api"}`,
+			Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 10000},
+			Record:    "api_logs_per_window",
+		},
+	}}}
+	results := svc.EvaluateRuleGroup(ctx, group)
+	if len(results) != 1 || results[0].Error != "" || results[0].State != "recorded" {
+		t.Fatalf("results = %+v", results)
+	}
+	if len(writer.records) != 1 {
+		t.Fatalf("records = %+v", writer.records)
+	}
+	record := writer.records[0]
+	if record.MetricName != "api_logs_per_window" || record.Value != 42 || record.Partition != "api" {
+		t.Fatalf("record = %+v", record)
+	}
+	alerts, _ := store.ListAlerts(ctx, "default", "api")
+	if len(alerts) != 0 {
+		t.Fatalf("recording rule created alerts: %+v", alerts)
+	}
+
+	if err := (LogRuleSpec{Selector: "x", Condition: RecordCondition{Type: CondCount}, Record: "bad name"}).Validate(); err == nil {
+		t.Fatal("invalid metric name should fail validation")
+	}
+	svc.RecordWriter = nil
+	if results := svc.EvaluateRuleGroup(ctx, group); results[0].Error == "" {
+		t.Fatal("missing writer should surface an error")
 	}
 }
