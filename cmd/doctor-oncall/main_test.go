@@ -177,3 +177,46 @@ func TestHandleAck(t *testing.T) {
 		t.Fatalf("bad signature status = %d, want 401", rec.Code)
 	}
 }
+
+func TestHandleImportPagerDuty(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"schedules":[{"id":"P1","name":"Primary","time_zone":"UTC","schedule_layers":[
+		 {"id":"L1","start":"2026-01-01T00:00:00Z","rotation_turn_length_seconds":604800,
+		  "users":[{"user":{"id":"U1","summary":"Alice","email":"alice@example.com"}}]}]}]}`))
+	}))
+	defer provider.Close()
+	srv, _ := testOncallServer(t)
+
+	body := []byte(`{"provider":"pagerduty","baseUrl":"` + provider.URL + `","partition":"p"}`)
+	req := httptest.NewRequest(http.MethodPost, "/v1/oncall/import", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.handleImport(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"created":true`) {
+		t.Fatalf("body = %s", rec.Body.String())
+	}
+	schedule, _, err := srv.store.GetSchedule(context.Background(), "default", "p", "P1")
+	if err != nil || schedule == nil {
+		t.Fatalf("schedule = %+v err=%v", schedule, err)
+	}
+
+	// Re-import updates the stored schedule instead of creating a duplicate.
+	req = httptest.NewRequest(http.MethodPost, "/v1/oncall/import", bytes.NewReader(body))
+	rec = httptest.NewRecorder()
+	srv.handleImport(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"created":false`) {
+		t.Fatalf("reimport status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// Dry run does not write.
+	dry := []byte(`{"provider":"pagerduty","baseUrl":"` + provider.URL + `","partition":"p","dryRun":true}`)
+	req = httptest.NewRequest(http.MethodPost, "/v1/oncall/import", bytes.NewReader(dry))
+	rec = httptest.NewRecorder()
+	srv.handleImport(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"dryRun":true`) {
+		t.Fatalf("dry run status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}

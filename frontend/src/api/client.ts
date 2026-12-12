@@ -662,6 +662,23 @@ export const api = {
       schedule
     ),
 
+  importOnCallSchedules: (
+    tenant: string,
+    partition: string,
+    body: { provider: string; baseUrl?: string; token?: string; dryRun?: boolean }
+  ) =>
+    fetchJSONBody<{
+      provider: string;
+      dryRun: boolean;
+      imported: { id: string; name: string; created: boolean }[];
+      skipped?: string[];
+      schedules: OnCallSchedule[];
+    }>(
+      `/v1/oncall/import?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "POST",
+      body
+    ),
+
   deleteOnCallSchedule: (tenant: string, partition: string, id: string) =>
     fetchJSON<{ ok: boolean; id: string }>(
       `/v1/oncall/schedules/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,

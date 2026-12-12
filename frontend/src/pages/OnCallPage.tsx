@@ -78,6 +78,11 @@ export default function OnCallPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [importProvider, setImportProvider] = useState<"pagerduty" | "goalert" | "fcb">("pagerduty");
+  const [importBaseUrl, setImportBaseUrl] = useState("");
+  const [importToken, setImportToken] = useState("");
+  const [importDryRun, setImportDryRun] = useState(true);
 
   useEffect(() => {
     if (!loaded || partition) return;
@@ -176,6 +181,33 @@ export default function OnCallPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete schedule");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const importSchedules = async () => {
+    if (!partition) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await api.importOnCallSchedules(config.default_tenant || "default", partition, {
+        provider: importProvider,
+        baseUrl: importBaseUrl.trim() || undefined,
+        token: importToken.trim() || undefined,
+        dryRun: importDryRun,
+      });
+      const skipped = result.skipped?.length ?? 0;
+      setNotice(
+        `${result.dryRun ? "Previewed" : "Imported"} ${result.imported.length} schedule(s) from ${result.provider}` +
+          (skipped ? ` · ${skipped} skipped` : "")
+      );
+      if (!result.dryRun) {
+        setImportOpen(false);
+        await load();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not import schedules");
     } finally {
       setSaving(false);
     }
@@ -324,10 +356,52 @@ export default function OnCallPage() {
               <h2 className="text-sm font-semibold text-slate-100">Schedules</h2>
               <p className="text-[11px] text-slate-500">Rotations and follow-the-sun layers.</p>
             </div>
-            <button type="button" className="btn text-xs" onClick={() => beginSchedule(blankSchedule(partition))}>
-              <Plus size={12} /> New schedule
-            </button>
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn text-xs" onClick={() => setImportOpen((open) => !open)}>
+                Import
+              </button>
+              <button type="button" className="btn text-xs" onClick={() => beginSchedule(blankSchedule(partition))}>
+                <Plus size={12} /> New schedule
+              </button>
+            </div>
           </div>
+          {importOpen && (
+            <div className="space-y-2 border-b border-slate-800 bg-slate-950/40 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  className="input text-xs"
+                  value={importProvider}
+                  onChange={(event) => setImportProvider(event.target.value as typeof importProvider)}
+                >
+                  <option value="pagerduty">PagerDuty</option>
+                  <option value="goalert">GoAlert</option>
+                  <option value="fcb">FCB</option>
+                </select>
+                <input
+                  className="input min-w-[180px] flex-1 text-xs"
+                  placeholder="provider base URL"
+                  value={importBaseUrl}
+                  onChange={(event) => setImportBaseUrl(event.target.value)}
+                />
+                <input
+                  className="input min-w-[120px] flex-1 text-xs"
+                  placeholder="token (optional)"
+                  type="password"
+                  value={importToken}
+                  onChange={(event) => setImportToken(event.target.value)}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-[11px] text-slate-400">
+                  <input type="checkbox" checked={importDryRun} onChange={(event) => setImportDryRun(event.target.checked)} />
+                  Preview only (do not write)
+                </label>
+                <button type="button" className="btn text-xs" disabled={saving || !importBaseUrl.trim()} onClick={() => void importSchedules()}>
+                  {importDryRun ? "Preview" : "Import"}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="divide-y divide-slate-800">
             {schedules.length === 0 && <p className="px-4 py-6 text-xs text-slate-500">No native schedules for this partition.</p>}
             {schedules.map((schedule) => (

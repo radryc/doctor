@@ -173,6 +173,7 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("/v1/meta", s.handleMeta)
 	mux.HandleFunc("/v1/oncall/resolve", s.handleResolve)
 	mux.HandleFunc("/v1/oncall/schedules", s.handleSchedules)
+	mux.HandleFunc("/v1/oncall/import", s.handleImport)
 	mux.HandleFunc("/v1/oncall/schedules/", s.handleSchedule)
 	mux.HandleFunc("/v1/oncall/overrides", s.handleOverrides)
 	mux.HandleFunc("/v1/oncall/overrides/", s.handleOverride)
@@ -233,6 +234,74 @@ func (s *server) handleResolve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, res)
+}
+
+type importRequest struct {
+	Provider  string `json:"provider"`
+	BaseURL   string `json:"baseUrl,omitempty"`
+	Token     string `json:"token,omitempty"`
+	Tenant    string `json:"tenant,omitempty"`
+	Partition string `json:"partition,omitempty"`
+	DryRun    bool   `json:"dryRun,omitempty"`
+}
+
+func (s *server) handleImport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	tenant, partition := s.scope(r)
+	var req importRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "decode body: "+err.Error())
+		return
+	}
+	if strings.TrimSpace(req.Tenant) != "" {
+		tenant = strings.TrimSpace(req.Tenant)
+	}
+	if strings.TrimSpace(req.Partition) != "" {
+		partition = strings.TrimSpace(req.Partition)
+	}
+	result, err := oncall.ImportOptions{
+		Provider: req.Provider, BaseURL: req.BaseURL, Token: req.Token,
+		Tenant: tenant, Partition: partition,
+	}.Import(r.Context())
+	if err != nil {
+		status := http.StatusBadGateway
+		if strings.Contains(err.Error(), "unsupported") || strings.Contains(err.Error(), "requires a base URL") {
+			status = http.StatusBadRequest
+		}
+		writeError(w, status, err.Error())
+		return
+	}
+	type imported struct {
+		ID      string `json:"id"`
+		Name    string `json:"name"`
+		Created bool   `json:"created"`
+	}
+	importedList := make([]imported, 0, len(result.Schedules))
+	if !req.DryRun {
+		for _, schedule := range result.Schedules {
+			_, version, err := s.store.GetSchedule(r.Context(), schedule.Tenant, schedule.Partition, schedule.ID)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			if version == "" {
+				version = "absent"
+			}
+			if err := s.store.PutSchedule(r.Context(), schedule, version); err != nil {
+				writeWriteError(w, err)
+				return
+			}
+			importedList = append(importedList, imported{ID: schedule.ID, Name: schedule.Name, Created: version == "absent"})
+		}
+	}
+	writeJSON(w, map[string]any{
+		"provider": result.Provider, "dryRun": req.DryRun,
+		"imported": importedList, "skipped": result.Skipped,
+		"schedules": result.Schedules,
+	})
 }
 
 func (s *server) handleSchedules(w http.ResponseWriter, r *http.Request) {
