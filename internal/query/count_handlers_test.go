@@ -108,3 +108,15 @@ func BenchmarkHandleLogCount(b *testing.B) {
 		}
 	}
 }
+
+func TestHandleCountNoBackend(t *testing.T) {
+	svc := &Service{defaultTenant: "default"}
+	code, resp := doCount(t, svc, "/v1/logs/count", map[string]any{"tenant": "default"})
+	if code != http.StatusOK || !resp.NoData {
+		t.Fatalf("logs code=%d resp=%+v", code, resp)
+	}
+	code, resp = doCount(t, svc, "/v1/traces/count", map[string]any{"tenant": "default"})
+	if code != http.StatusOK || !resp.NoData {
+		t.Fatalf("traces code=%d resp=%+v", code, resp)
+	}
+}

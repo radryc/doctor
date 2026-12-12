@@ -2,9 +2,16 @@ package alerting
 
 import (
 	"context"
+	"errors"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
+
+// ErrNoData reports that the count backend has no data for the selector (as
+// opposed to a zero count). Rules surface it as the no_data alert state.
+var ErrNoData = errors.New("alerting: no data")
 
 // evaluateRecordRule evaluates a log/trace rule and applies the same alert
 // lifecycle (For/KeepFiringFor) as a PromQL rule. v1 creates one alert per
@@ -39,6 +46,9 @@ func (s *Service) evaluateRecordRule(ctx context.Context, group RuleGroup, rule 
 		return result
 	}
 	if err != nil {
+		if errors.Is(err, ErrNoData) {
+			return s.applyRecordNoData(ctx, group, rule, now)
+		}
 		result.Error = err.Error()
 		return result
 	}
@@ -61,9 +71,12 @@ func (s *Service) evaluateRecordRule(ctx context.Context, group RuleGroup, rule 
 	if severity == "" {
 		severity = "warning"
 	}
-	annotations := make(map[string]string, len(rule.Annotations))
+	annotations := make(map[string]string, len(rule.Annotations)+1)
 	for key, val := range rule.Annotations {
-		annotations[key] = val
+		annotations[key] = renderRecordTemplate(val, value, labels, group)
+	}
+	if _, ok := annotations["log_view"]; !ok {
+		annotations["log_view"] = recordLogURL(group, rule)
 	}
 
 	status := StatusFiring
@@ -102,4 +115,80 @@ func (s *Service) evaluateRecordRule(ctx context.Context, group RuleGroup, rule 
 	}
 	result.State = status
 	return result
+}
+
+// applyRecordNoData records a no_data alert so operators can distinguish a
+// broken collector from a healthy quiet rule.
+func (s *Service) applyRecordNoData(ctx context.Context, group RuleGroup, rule AlertRule, now time.Time) RuleEvalResult {
+	result := RuleEvalResult{Tenant: group.Tenant, Partition: group.Partition, Group: group.Name, Rule: rule.Alert}
+	labels := make(map[string]string, len(rule.Labels)+6)
+	for key, val := range rule.Labels {
+		labels[key] = val
+	}
+	labels["alertname"] = rule.Alert
+	labels["rule"] = rule.Alert
+	labels["rule_group"] = group.Name
+	labels["partition"] = group.Partition
+	labels["source"] = "sentinel"
+	labels["reason"] = "no_data"
+	annotations := make(map[string]string, len(rule.Annotations)+2)
+	for key, val := range rule.Annotations {
+		annotations[key] = renderRecordTemplate(val, 0, labels, group)
+	}
+	annotations["reason"] = "No data for the rule selector"
+	if rule.Log != nil {
+		annotations["log_view"] = recordLogURL(group, rule)
+	}
+	alert := Alert{
+		Fingerprint: Fingerprint("sentinel", group.Tenant, group.Partition, labels),
+		Source:      "sentinel", Tenant: group.Tenant, Partition: group.Partition,
+		Status: StatusNoData, Severity: "info", Labels: labels, Annotations: annotations,
+		StartsAt: now, Delivery: DeliverySentinel,
+		Notify:     append([]string(nil), rule.Notify...),
+		LastSeenAt: &now,
+	}
+	alert.ID = alert.Fingerprint
+	if _, err := s.Apply(ctx, alert); err != nil {
+		result.Error = err.Error()
+		return result
+	}
+	result.State = StatusNoData
+	return result
+}
+
+// renderRecordTemplate expands the small annotation template set supported by
+// log/trace rules: {{ $value }}, {{ $labels.KEY }}, and {{ $partition }}.
+func renderRecordTemplate(template string, value float64, labels map[string]string, group RuleGroup) string {
+	if !strings.Contains(template, "{{") {
+		return template
+	}
+	out := strings.ReplaceAll(template, "{{ $value }}", strconv.FormatFloat(value, 'g', -1, 64))
+	out = strings.ReplaceAll(out, "{{ $partition }}", group.Partition)
+	for {
+		start := strings.Index(out, "{{ $labels.")
+		if start < 0 {
+			break
+		}
+		end := strings.Index(out[start:], " }}")
+		if end < 0 {
+			break
+		}
+		token := out[start : start+end+3]
+		key := strings.TrimSuffix(strings.TrimPrefix(token, "{{ $labels."), " }}")
+		out = strings.ReplaceAll(out, token, labels[strings.TrimSpace(key)])
+	}
+	return out
+}
+
+func recordLogURL(group RuleGroup, rule AlertRule) string {
+	selector := ""
+	if rule.Log != nil {
+		selector = rule.Log.Selector
+	}
+	query := url.Values{}
+	query.Set("partition", group.Partition)
+	if strings.TrimSpace(selector) != "" {
+		query.Set("q", selector)
+	}
+	return "/logs?" + query.Encode()
 }

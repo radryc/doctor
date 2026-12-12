@@ -71,9 +71,13 @@ func (q *HTTPCountQuerier) count(ctx context.Context, path string, body map[stri
 	var out struct {
 		Count     int64 `json:"count"`
 		Truncated bool  `json:"truncated"`
+		NoData    bool  `json:"noData"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return 0, err
+	}
+	if out.NoData {
+		return 0, ErrNoData
 	}
 	if out.Truncated {
 		return out.Count, fmt.Errorf("alerting: count %s truncated at the scan cap", path)

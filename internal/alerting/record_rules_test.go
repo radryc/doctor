@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -107,5 +108,68 @@ func TestHTTPCountQuerierTruncated(t *testing.T) {
 	q := NewHTTPCountQuerier(server.URL, "", server.Client())
 	if _, err := q.CountLogs(context.Background(), "t", "p", "s", time.Now(), time.Now()); err == nil {
 		t.Fatal("truncated count should error")
+	}
+}
+
+func TestRecordRuleAnnotationTemplates(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")
+	svc := &Service{Store: store, DefaultTenant: "default", CountQuerier: &fakeCountQuerier{logs: 12}, Now: func() time.Time {
+		return time.Unix(1700000000, 0).UTC()
+	}}
+	group := RuleGroup{Name: "logs", Tenant: "default", Partition: "api", Rules: []AlertRule{{
+		Kind:  string(KindLog),
+		Alert: "LogBurst",
+		Log: &LogRuleSpec{
+			Selector:  `{service="api"}`,
+			Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 5},
+		},
+		Annotations: map[string]string{
+			"summary": "{{ $value }} events on {{ $partition }}",
+			"details": "rule group {{ $labels.rule_group }} / {{ $labels.missing }}",
+		},
+	}}}
+	results := svc.EvaluateRuleGroup(ctx, group)
+	if len(results) != 1 || results[0].Error != "" {
+		t.Fatalf("results = %+v", results)
+	}
+	alerts, _ := store.ListAlerts(ctx, "default", "api")
+	if len(alerts) != 1 {
+		t.Fatalf("alerts = %+v", alerts)
+	}
+	annotations := alerts[0].Annotations
+	if annotations["summary"] != "12 events on api" {
+		t.Fatalf("summary = %q", annotations["summary"])
+	}
+	if annotations["details"] != "rule group logs / " {
+		t.Fatalf("details = %q", annotations["details"])
+	}
+	if !strings.HasPrefix(annotations["log_view"], "/logs?") || !strings.Contains(annotations["log_view"], "partition=api") {
+		t.Fatalf("log_view = %q", annotations["log_view"])
+	}
+}
+
+func TestRecordRuleNoData(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")
+	svc := &Service{Store: store, DefaultTenant: "default", CountQuerier: &fakeCountQuerier{err: ErrNoData}}
+	group := RuleGroup{Name: "logs", Tenant: "default", Partition: "api", Rules: []AlertRule{{
+		Kind:  string(KindLog),
+		Alert: "LogBurst",
+		Log: &LogRuleSpec{
+			Selector:  `{service="api"}`,
+			Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 5},
+		},
+	}}}
+	results := svc.EvaluateRuleGroup(ctx, group)
+	if len(results) != 1 || results[0].Error != "" || results[0].State != StatusNoData {
+		t.Fatalf("results = %+v", results)
+	}
+	alerts, _ := store.ListAlerts(ctx, "default", "api")
+	if len(alerts) != 1 || alerts[0].Status != StatusNoData || alerts[0].Severity != "info" {
+		t.Fatalf("alerts = %+v", alerts)
+	}
+	if alerts[0].Labels["reason"] != "no_data" {
+		t.Fatalf("labels = %+v", alerts[0].Labels)
 	}
 }

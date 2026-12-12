@@ -33,6 +33,9 @@ type countResponse struct {
 	Count     int64 `json:"count"`
 	Truncated bool  `json:"truncated"`
 	Scanned   int64 `json:"scanned"`
+	// NoData tells Sentinel that the backend has no data for the window, so
+	// an absent condition can surface no_data instead of a healthy zero.
+	NoData bool `json:"noData,omitempty"`
 }
 
 func decodeCountRequest(r *http.Request) (countRequest, error) {
@@ -103,6 +106,12 @@ func (s *Service) countRequestScope(r *http.Request, req *countRequest) (tenant 
 	return tenant, identity, from, to, limit
 }
 
+// countBackendEmpty reports that no log/trace backend is configured, which is
+// different from a rule that legitimately matches zero records.
+func (s *Service) countBackendEmpty() bool {
+	return s.proxyRouter == nil && s.logEngine == nil
+}
+
 // handleLogCount serves POST /v1/logs/count. It scans at most the requested
 // limit (capped at 5000) and reports truncated rather than pretending a capped
 // scan is an exact total.
@@ -135,6 +144,7 @@ func (s *Service) handleLogCount(w http.ResponseWriter, r *http.Request) {
 		Count:     int64(len(records)),
 		Truncated: len(records) >= limit,
 		Scanned:   int64(len(records)),
+		NoData:    s.countBackendEmpty(),
 	})
 }
 
@@ -149,6 +159,9 @@ func (s *Service) queryLogRecords(ctx context.Context, tenant string, identity s
 		}
 		records, _, err := s.proxyRouter.Logs(ctx, tenant, pushdown, from, to, limit)
 		return records, err
+	}
+	if s.logEngine == nil {
+		return nil, nil
 	}
 	if selector != "" {
 		if raw, ok := s.logEngine.(rawLogQueryBackend); ok {
@@ -180,6 +193,10 @@ func (s *Service) handleTraceCount(w http.ResponseWriter, r *http.Request) {
 	service := req.Service
 	if service == "" && req.Query != "" {
 		service = traceServiceHint(req.Query)
+	}
+	if s.logEngine == nil {
+		writeJSON(w, http.StatusOK, countResponse{NoData: true})
+		return
 	}
 	records, err := s.logEngine.QueryTraces(r.Context(), tenant, "", service, from, to, limit)
 	if err != nil {
