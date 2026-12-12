@@ -35,6 +35,10 @@ func realMain(args []string, stdout, stderr io.Writer) int {
 		return summaryCommand(args[1:], stdout, stderr)
 	case "export":
 		return exportCommand(args[1:], stdout, stderr)
+	case "budget":
+		return budgetCommand(args[1:], stdout, stderr)
+	case "forecast":
+		return forecastCommand(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		usage(stdout)
 		return 0
@@ -51,6 +55,8 @@ func usage(w io.Writer) {
   doctor-cost allocate --rows rows.json --rules rules.yaml [--format json|table]
   doctor-cost summary --rows rows.json --rules rules.yaml [--format json|table]
   doctor-cost export --rows rows.json --rules rules.yaml --out showback.csv
+  doctor-cost budget --rows rows.json --rules rules.yaml --budgets budgets.yaml [--format json|table]
+  doctor-cost forecast --rows rows.json [--format json|table]
 `)
 }
 
@@ -201,6 +207,94 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 	if *out != "-" {
 		fmt.Fprintf(stdout, "exported %d rows to %s\n", len(allocated), *out)
 	}
+	return 0
+}
+
+func budgetCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("budget", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	rowsPath := flags.String("rows", "", "normalized rows JSON (required)")
+	rulesPath := flags.String("rules", "", "allocation rules YAML (required)")
+	budgetsPath := flags.String("budgets", "", "budget definitions YAML (required)")
+	tenant := flags.String("tenant", "", "tenant applied to allocation inputs")
+	format := flags.String("format", "table", "json|table")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *budgetsPath == "" {
+		fmt.Fprintln(stderr, "--budgets is required")
+		return 2
+	}
+	rows, rules, code := loadInputs(*rowsPath, *rulesPath, stderr)
+	if code != 0 {
+		return code
+	}
+	allocated, _ := cost.AllocateRows(rows, rules)
+	inputs := make([]cost.BudgetInput, 0, len(allocated))
+	for _, item := range allocated {
+		inputs = append(inputs, cost.BudgetInput{
+			Tenant: *tenant, Partition: item.Partition, Service: item.Row.Service, Amount: item.Amount,
+		})
+	}
+	data, err := os.ReadFile(*budgetsPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "read budgets: %v\n", err)
+		return 1
+	}
+	var wrapper struct {
+		Budgets []cost.Budget `yaml:"budgets" json:"budgets"`
+	}
+	if err := yaml.Unmarshal(data, &wrapper); err != nil {
+		fmt.Fprintf(stderr, "decode budgets: %v\n", err)
+		return 1
+	}
+	statuses := cost.EvaluateBudgets(wrapper.Budgets, inputs)
+	if strings.EqualFold(*format, "json") {
+		_ = json.NewEncoder(stdout).Encode(map[string]any{"budgets": statuses})
+		return 0
+	}
+	fmt.Fprintf(stdout, "%-18s %-10s %-8s %-8s %-8s %s\n", "BUDGET", "SPEND", "LIMIT", "PERCENT", "NEXT", "FIRED")
+	for _, status := range statuses {
+		fmt.Fprintf(stdout, "%-18s %-10.2f %-8.2f %-8.1f %-8d %v\n",
+			status.Budget.ID, status.Spend, status.Budget.Amount, status.Percent, status.Next, status.Fired)
+	}
+	return 0
+}
+
+func forecastCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("forecast", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	rowsPath := flags.String("rows", "", "normalized rows JSON (required)")
+	format := flags.String("format", "table", "json|table")
+	alpha := flags.Float64("alpha", 0.4, "EWMA smoothing factor (0,1]")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *rowsPath == "" {
+		fmt.Fprintln(stderr, "--rows is required")
+		return 2
+	}
+	data, err := os.ReadFile(*rowsPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "read rows: %v\n", err)
+		return 1
+	}
+	var rows []cost.Row
+	if err := json.Unmarshal(data, &rows); err != nil {
+		fmt.Fprintf(stderr, "decode rows: %v\n", err)
+		return 1
+	}
+	forecast, err := cost.ForecastDaily(rows, time.Now().UTC(), *alpha)
+	if err != nil {
+		fmt.Fprintf(stderr, "forecast: %v\n", err)
+		return 1
+	}
+	if strings.EqualFold(*format, "json") {
+		_ = json.NewEncoder(stdout).Encode(forecast)
+		return 0
+	}
+	fmt.Fprintf(stdout, "method=%s days=%d next30=%.2f next90=%.2f band=[%.2f,%.2f]\n",
+		forecast.Method, forecast.Days, forecast.Next30, forecast.Next90, forecast.Lower, forecast.Upper)
 	return 0
 }
 

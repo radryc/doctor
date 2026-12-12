@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const curFixture = `bill/BillingAccountId,lineItem/UnblendedCost,lineItem/UsageStartDate,lineItem/UsageEndDate,product/ProductName,lineItem/ResourceId,lineItem/UsageType,product/region,lineItem/CurrencyCode,lineItem/LineItemType,resourceTags/user/partition
@@ -63,5 +65,55 @@ func TestCostNormalizeAllocateExport(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "partition,billingAccount") || !strings.Contains(string(data), "payments") {
 		t.Fatalf("export = %s", data)
+	}
+}
+
+func TestCostBudgetAndForecast(t *testing.T) {
+	dir := t.TempDir()
+	rowsPath := filepath.Join(dir, "rows.json")
+	rulesPath := filepath.Join(dir, "rules.yaml")
+	budgetsPath := filepath.Join(dir, "budgets.yaml")
+	if err := os.WriteFile(rulesPath, []byte(rulesFixture), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rows := `[{"billingAccount":"123","service":"EC2","resourceId":"i-1","usageStart":"2026-12-01T00:00:00Z","cost":1.5,"currency":"USD","tags":{"partition":"payments"}},
+	{"billingAccount":"123","service":"S3","resourceId":"b-1","usageStart":"2026-12-02T00:00:00Z","cost":2.5,"currency":"USD","tags":{"partition":"payments"}}]`
+	if err := os.WriteFile(rowsPath, []byte(rows), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(budgetsPath, []byte("budgets:\n  - id: payments\n    partition: payments\n    amount: 10\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := realMain([]string{"budget", "--rows", rowsPath, "--rules", rulesPath, "--budgets", budgetsPath, "--format", "json"}, &out, &errOut); code != 0 {
+		t.Fatalf("budget code=%d stderr=%s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), `"percent":40`) || !strings.Contains(out.String(), `"id":"payments"`) {
+		t.Fatalf("budget out=%s", out.String())
+	}
+	out.Reset()
+	// Forecast needs historical days relative to now; inject them directly.
+	var decoded []map[string]any
+	if err := json.Unmarshal([]byte(rows), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	future := []map[string]any{}
+	for i := 0; i < 10; i++ {
+		future = append(future, map[string]any{
+			"billingAccount": "123", "service": "EC2", "resourceId": "i-1",
+			"usageStart": now.AddDate(0, 0, -i).Format(time.RFC3339),
+			"cost":       3.0, "currency": "USD", "tags": map[string]string{"partition": "payments"},
+		})
+	}
+	data, _ := json.Marshal(future)
+	if err := os.WriteFile(rowsPath, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := realMain([]string{"forecast", "--rows", rowsPath, "--format", "json"}, &out, &errOut); code != 0 {
+		t.Fatalf("forecast code=%d stderr=%s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), `"next30"`) {
+		t.Fatalf("forecast out=%s", out.String())
 	}
 }
