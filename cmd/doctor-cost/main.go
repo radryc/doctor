@@ -274,6 +274,8 @@ func budgetCommand(args []string, stdout, stderr io.Writer) int {
 	rulesPath := flags.String("rules", "", "allocation rules YAML (required)")
 	budgetsPath := flags.String("budgets", "", "budget definitions YAML (required)")
 	tenant := flags.String("tenant", "", "tenant applied to allocation inputs")
+	sentinelURL := flags.String("sentinel-url", "", "Doctor Sentinel base URL for budget alerts")
+	token := flags.String("token", "", "bearer token (or DOCTOR_COST_TOKEN)")
 	format := flags.String("format", "table", "json|table")
 	if err := flags.Parse(args); err != nil {
 		return 2
@@ -306,6 +308,16 @@ func budgetCommand(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	statuses := cost.EvaluateBudgets(wrapper.Budgets, inputs)
+	if *sentinelURL != "" {
+		bearer := *token
+		if bearer == "" {
+			bearer = os.Getenv("DOCTOR_COST_TOKEN")
+		}
+		if err := publishBudgetAlerts(*sentinelURL, bearer, *tenant, statuses); err != nil {
+			fmt.Fprintf(stderr, "budget alerts: %v\n", err)
+			return 1
+		}
+	}
 	if strings.EqualFold(*format, "json") {
 		_ = json.NewEncoder(stdout).Encode(map[string]any{"budgets": statuses})
 		return 0
@@ -316,6 +328,68 @@ func budgetCommand(args []string, stdout, stderr io.Writer) int {
 			status.Budget.ID, status.Spend, status.Budget.Amount, status.Percent, status.Next, status.Fired)
 	}
 	return 0
+}
+
+func publishBudgetAlerts(baseURL, token, tenant string, statuses []cost.BudgetStatus) error {
+	type alert struct {
+		Status      string            `json:"status"`
+		Fingerprint string            `json:"fingerprint"`
+		Severity    string            `json:"severity"`
+		Labels      map[string]string `json:"labels"`
+		Annotations map[string]string `json:"annotations"`
+	}
+	alerts := make([]alert, 0, len(statuses))
+	for _, status := range statuses {
+		labels := map[string]string{
+			"alertname": "CostBudget", "budget": status.Budget.ID,
+			"owner": status.Budget.Owner, "severity": "warning",
+		}
+		if status.Budget.Partition != "" {
+			labels["partition"] = status.Budget.Partition
+		}
+		alertStatus := "resolved"
+		severity := "info"
+		if len(status.Fired) > 0 {
+			alertStatus = "firing"
+			severity = "warning"
+			if status.OverBudget {
+				severity = "critical"
+			}
+			labels["threshold"] = fmt.Sprintf("%d", status.Fired[len(status.Fired)-1])
+		}
+		labels["severity"] = severity
+		alerts = append(alerts, alert{
+			Status: alertStatus, Fingerprint: "cost-budget/" + status.Budget.ID, Severity: severity,
+			Labels: labels,
+			Annotations: map[string]string{
+				"summary": fmt.Sprintf("Budget %s at %.1f%% (%.2f/%.2f %s)", status.Budget.ID, status.Percent, status.Spend, status.Budget.Amount, status.Budget.Currency),
+				"next":    fmt.Sprintf("%d", status.Next),
+			},
+		})
+	}
+	payload, err := json.Marshal(map[string]any{"alerts": alerts})
+	if err != nil {
+		return err
+	}
+	endpoint := strings.TrimRight(baseURL, "/") + "/v1/alerts/intake/cost"
+	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if strings.TrimSpace(token) != "" {
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
+	}
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<12))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("sentinel returned %s: %s", resp.Status, strings.TrimSpace(string(body)))
+	}
+	return nil
 }
 
 func forecastCommand(args []string, stdout, stderr io.Writer) int {

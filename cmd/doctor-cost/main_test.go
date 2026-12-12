@@ -184,3 +184,41 @@ ABC,Compute Engine,sku-1,N1,2026-12-01T00:00:00Z,2026-12-02T00:00:00Z,payments,u
 		t.Fatalf("out=%s", out.String())
 	}
 }
+
+func TestCostBudgetAlerts(t *testing.T) {
+	var payload struct {
+		Alerts []struct {
+			Status      string            `json:"status"`
+			Labels      map[string]string `json:"labels"`
+			Annotations map[string]string `json:"annotations"`
+		} `json:"alerts"`
+	}
+	var auth string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer server.Close()
+	dir := t.TempDir()
+	rowsPath := filepath.Join(dir, "rows.json")
+	rulesPath := filepath.Join(dir, "rules.yaml")
+	budgetsPath := filepath.Join(dir, "budgets.yaml")
+	os.WriteFile(rulesPath, []byte(rulesFixture), 0o644)
+	os.WriteFile(rowsPath, []byte(`[{"service":"EC2","usageStart":"2026-12-01T00:00:00Z","cost":9,"currency":"USD","tags":{"partition":"payments"}}]`), 0o644)
+	os.WriteFile(budgetsPath, []byte("budgets:\n  - id: payments\n    partition: payments\n    amount: 10\n    owner: finance\n"), 0o644)
+	var out, errOut bytes.Buffer
+	if code := realMain([]string{"budget", "--rows", rowsPath, "--rules", rulesPath, "--budgets", budgetsPath,
+		"--sentinel-url", server.URL, "--token", "tok"}, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%s", code, errOut.String())
+	}
+	if auth != "Bearer tok" || len(payload.Alerts) != 1 {
+		t.Fatalf("auth=%q alerts=%+v", auth, payload.Alerts)
+	}
+	if payload.Alerts[0].Status != "firing" || payload.Alerts[0].Labels["severity"] != "warning" || payload.Alerts[0].Labels["threshold"] != "80" {
+		t.Fatalf("alert = %+v", payload.Alerts[0])
+	}
+	if !strings.Contains(payload.Alerts[0].Annotations["summary"], "90.0%") {
+		t.Fatalf("summary = %s", payload.Alerts[0].Annotations["summary"])
+	}
+}
