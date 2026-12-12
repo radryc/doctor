@@ -24,6 +24,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/radryc/doctor/internal/auth"
 	"github.com/radryc/doctor/internal/config"
+	"github.com/radryc/doctor/internal/netguard"
 	"github.com/radryc/doctor/internal/status"
 	monofsstore "github.com/radryc/doctor/internal/store/monofs"
 	"github.com/radryc/doctor/internal/telemetry"
@@ -83,7 +84,12 @@ func main() {
 	defer func() { _ = files.Close() }()
 
 	store := status.NewStore(files, cfg.MonoFSToken, cfg.StoreRoot)
-	srv := &server{cfg: cfg, store: store}
+	policy := netguard.Policy{AllowPrivate: cfg.WebhookAllowPrivate, AllowLoopback: cfg.WebhookAllowPrivate}
+	srv := &server{cfg: cfg, store: store, notifier: &status.Notifier{
+		Client: &http.Client{Timeout: 10 * time.Second},
+		Policy: policy,
+		Secret: cfg.WebhookSecret,
+	}}
 
 	httpServer := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -98,6 +104,7 @@ func main() {
 	}()
 
 	go srv.reconcileLoop(ctx)
+	go srv.outboxLoop(ctx)
 	log.Printf("doctor-status listening on %s (public=%v root=%s)", cfg.HTTPAddr, cfg.Public, cfg.StoreRoot)
 	if cfg.TLSCertFile != "" && cfg.TLSKeyFile != "" {
 		err = httpServer.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile)
@@ -110,9 +117,10 @@ func main() {
 }
 
 type server struct {
-	cfg   config.StatusConfig
-	store *status.Store
-	now   func() time.Time
+	cfg      config.StatusConfig
+	store    *status.Store
+	notifier *status.Notifier
+	now      func() time.Time
 }
 
 func (s *server) currentTime() time.Time {
@@ -214,6 +222,12 @@ func (s *server) handleStatusRoute(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case len(parts) == 1:
 		s.handlePage(w, r, pageName)
+	case len(parts) == 2 && parts[1] == "subscribers":
+		s.handleSubscribers(w, r, pageName)
+	case len(parts) == 2 && parts[1] == "confirm":
+		s.handleConfirm(w, r, pageName)
+	case len(parts) == 2 && parts[1] == "unsubscribe":
+		s.handleUnsubscribe(w, r, pageName)
 	case len(parts) == 2 && (parts[1] == "incidents" || parts[1] == "incidents.json"):
 		s.handleIncidents(w, r, pageName)
 	case len(parts) == 2 && parts[1] == "feed.xml":
@@ -625,6 +639,7 @@ func (s *server) handleCreateUpdate(w http.ResponseWriter, r *http.Request, page
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.maybeNotify(r.Context(), pageName, update)
 	writeJSONStatus(w, http.StatusCreated, updateViewOf(update))
 }
 
@@ -658,6 +673,7 @@ func (s *server) handleUpdateRoute(w http.ResponseWriter, r *http.Request, pageN
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		s.maybeNotify(r.Context(), pageName, *update)
 		writeJSONStatus(w, http.StatusOK, updateViewOf(*update))
 	case len(rest) == 1 && rest[0] == "publish" && r.Method == http.MethodPost:
 		update.Published = true
@@ -669,10 +685,18 @@ func (s *server) handleUpdateRoute(w http.ResponseWriter, r *http.Request, pageN
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		s.maybeNotify(r.Context(), pageName, *update)
 		writeJSONStatus(w, http.StatusOK, updateViewOf(*update))
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func (s *server) maybeNotify(ctx context.Context, pageName string, update status.Update) {
+	if s.notifier == nil || !update.Published || update.PublishAt.After(s.currentTime()) {
+		return
+	}
+	s.enqueueUpdate(ctx, pageName, update)
 }
 
 func (s *server) publishedUpdates(r *http.Request, page string) ([]status.Update, error) {

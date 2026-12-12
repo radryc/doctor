@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/radryc/doctor/internal/alerting"
 	"github.com/radryc/doctor/internal/config"
+	"github.com/radryc/doctor/internal/netguard"
 	"github.com/radryc/doctor/internal/status"
 )
 
@@ -342,5 +344,59 @@ func TestReconcileAppliesHysteresis(t *testing.T) {
 	stored, _, _ = store.GetObservation(context.Background(), "default", "hyst", "api")
 	if stored.State == nil || *stored.State != status.StateMajorOutage {
 		t.Fatalf("state after delay = %+v", stored)
+	}
+}
+
+func TestSubscriberDoubleOptInAndWebhookDelivery(t *testing.T) {
+	srv, _, _ := statusTestServer(t)
+	var delivered string
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		delivered = string(data)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer hook.Close()
+	srv.notifier = &status.Notifier{
+		Client: hook.Client(), Policy: netguard.Policy{AllowLoopback: true}, Secret: "s",
+	}
+
+	rec := statusRequest(t, srv, http.MethodPost, "/status/public/subscribers", map[string]string{"kind": "webhook", "address": hook.URL}, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("subscribe = %d %s", rec.Code, rec.Body.String())
+	}
+	var subscription struct {
+		ID         string `json:"id"`
+		Status     string `json:"status"`
+		ConfirmURL string `json:"confirmUrl"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &subscription); err != nil {
+		t.Fatal(err)
+	}
+	if subscription.Status != "pending" || !strings.Contains(subscription.ConfirmURL, "/confirm?token=") {
+		t.Fatalf("subscription = %+v", subscription)
+	}
+	// Pending subscribers do not receive updates.
+	if rec := statusRequest(t, srv, http.MethodPost, "/status/public/updates", map[string]any{
+		"status": "investigating", "body": "first", "publish": true,
+	}, nil); rec.Code != http.StatusCreated {
+		t.Fatalf("update = %d %s", rec.Code, rec.Body.String())
+	}
+	_ = srv.processOutbox(context.Background())
+	if delivered != "" {
+		t.Fatalf("pending subscriber received %q", delivered)
+	}
+	if rec := statusRequest(t, srv, http.MethodGet, "http://example"+subscription.ConfirmURL, nil, nil); rec.Code != http.StatusOK {
+		t.Fatalf("confirm = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := statusRequest(t, srv, http.MethodPost, "/status/public/updates", map[string]any{
+		"status": "monitoring", "body": "second", "publish": true,
+	}, nil); rec.Code != http.StatusCreated {
+		t.Fatalf("second update = %d", rec.Code)
+	}
+	if err := srv.processOutbox(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(delivered, `"updateId"`) || !strings.Contains(delivered, "second") {
+		t.Fatalf("delivered = %q", delivered)
 	}
 }
