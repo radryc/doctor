@@ -655,6 +655,10 @@ type StatusConfig struct {
 	SMTPUsername        string
 	SMTPPassword        string
 	SMTPFrom            string
+	MirrorURL           string
+	MirrorKind          string
+	MirrorToken         string
+	MirrorAllowPrivate  bool
 }
 
 // LoadStatus loads the doctor-status configuration from the environment.
@@ -678,6 +682,10 @@ func LoadStatus(service string) StatusConfig {
 		SMTPUsername:        envString("DOCTOR_STATUS_SMTP_USERNAME", ""),
 		SMTPPassword:        envString("DOCTOR_STATUS_SMTP_PASSWORD", ""),
 		SMTPFrom:            envString("DOCTOR_STATUS_SMTP_FROM", ""),
+		MirrorURL:           envString("DOCTOR_STATUS_MIRROR_URL", ""),
+		MirrorKind:          envString("DOCTOR_STATUS_MIRROR_KIND", "slack"),
+		MirrorToken:         envString("DOCTOR_STATUS_MIRROR_TOKEN", ""),
+		MirrorAllowPrivate:  envBool("DOCTOR_STATUS_MIRROR_ALLOW_PRIVATE", false),
 	}
 }
 

@@ -97,6 +97,13 @@ func main() {
 		}
 	}
 	srv := &server{cfg: cfg, store: store, notifier: notifier}
+	if strings.TrimSpace(cfg.MirrorURL) != "" {
+		srv.mirror = &status.Mirrorer{
+			URL: cfg.MirrorURL, Kind: cfg.MirrorKind, Token: cfg.MirrorToken,
+			Client: &http.Client{Timeout: 10 * time.Second},
+			Policy: netguard.Policy{AllowPrivate: cfg.MirrorAllowPrivate, AllowLoopback: cfg.MirrorAllowPrivate},
+		}
+	}
 
 	httpServer := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -127,6 +134,7 @@ type server struct {
 	cfg      config.StatusConfig
 	store    *status.Store
 	notifier *status.Notifier
+	mirror   *status.Mirrorer
 	now      func() time.Time
 }
 
@@ -704,10 +712,21 @@ func (s *server) handleUpdateRoute(w http.ResponseWriter, r *http.Request, pageN
 }
 
 func (s *server) maybeNotify(ctx context.Context, pageName string, update status.Update) {
-	if s.notifier == nil || !update.Published || update.PublishAt.After(s.currentTime()) {
+	if !update.Published || update.PublishAt.After(s.currentTime()) {
 		return
 	}
-	s.enqueueUpdate(ctx, pageName, update)
+	if s.notifier != nil {
+		s.enqueueUpdate(ctx, pageName, update)
+	}
+	if s.mirror != nil {
+		go func() {
+			mirrorCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			if err := s.mirror.Mirror(mirrorCtx, pageName, update); err != nil {
+				log.Printf("status mirror %s: %v", pageName, err)
+			}
+		}()
+	}
 }
 
 func (s *server) publishedUpdates(r *http.Request, page string) ([]status.Update, error) {
