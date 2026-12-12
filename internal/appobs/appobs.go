@@ -29,18 +29,21 @@ const (
 
 // Issue is a grouped exception.
 type Issue struct {
-	ID          string    `json:"id"`
-	Tenant      string    `json:"tenant"`
-	Partition   string    `json:"partition,omitempty"`
-	Service     string    `json:"service,omitempty"`
-	Type        string    `json:"type"`
-	Fingerprint string    `json:"fingerprint"`
-	FirstSeen   time.Time `json:"firstSeen"`
-	LastSeen    time.Time `json:"lastSeen"`
-	Count       int64     `json:"count"`
-	Status      Status    `json:"status"`
-	Owner       string    `json:"owner,omitempty"`
-	Assignee    string    `json:"assignee,omitempty"`
+	ID          string     `json:"id"`
+	Tenant      string     `json:"tenant"`
+	Partition   string     `json:"partition,omitempty"`
+	Service     string     `json:"service,omitempty"`
+	Type        string     `json:"type"`
+	Fingerprint string     `json:"fingerprint"`
+	FirstSeen   time.Time  `json:"firstSeen"`
+	LastSeen    time.Time  `json:"lastSeen"`
+	Count       int64      `json:"count"`
+	Status      Status     `json:"status"`
+	Owner       string     `json:"owner,omitempty"`
+	Assignee    string     `json:"assignee,omitempty"`
+	Release     string     `json:"release,omitempty"`
+	ResolvedAt  *time.Time `json:"resolvedAt,omitempty"`
+	Regression  bool       `json:"regression,omitempty"`
 }
 
 // Fingerprint hashes the exception type and the first frames. Line numbers are
@@ -78,12 +81,30 @@ func NewIssue(tenant, partition, service, exceptionType string, frames []Frame, 
 	}
 }
 
-// Observe records another occurrence.
+// Observe records another occurrence. An occurrence after a resolve reopens
+// the issue and marks it as a regression.
 func (i *Issue) Observe(at time.Time) {
 	i.Count++
 	if at.After(i.LastSeen) {
 		i.LastSeen = at
 	}
+	if i.Status == StatusResolved && i.ResolvedAt != nil && at.After(*i.ResolvedAt) {
+		i.Status = StatusOpen
+		i.Regression = true
+		i.ResolvedAt = nil
+	}
+}
+
+// Resolve marks the issue resolved at t.
+func (i *Issue) Resolve(at time.Time) {
+	i.Status = StatusResolved
+	i.ResolvedAt = &at
+}
+
+// Ignore marks the issue ignored.
+func (i *Issue) Ignore() {
+	i.Status = StatusIgnored
+	i.ResolvedAt = nil
 }
 
 // ProfileMeta identifies a profile sample.

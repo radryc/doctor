@@ -77,6 +77,7 @@ type Service struct {
 	sentinelIdentitySecret string
 	policyGate             *access.PolicyGate
 	dashboardStore         DashboardStore
+	errorStore             ErrorStore
 	quotaEngine            *quota.Engine
 	quotaProvider          *quota.Provider
 	auditLogPath           string
@@ -996,6 +997,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/v2/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/services/discover", s.handleServiceDiscovery)
 	mux.HandleFunc("/v1/services/suggest", s.handleServiceSuggest)
+	mux.HandleFunc("/v1/errors", s.handleErrorsRouter)
+	mux.HandleFunc("/v1/errors/", s.handleErrorsRouter)
 	mux.HandleFunc("/v1/dashboards", s.handleDashboardsRouter)
 	mux.HandleFunc("/v1/dashboards/", s.handleDashboardsRouter)
 	mux.HandleFunc("/v1/proxy/endpoints", s.handleProxyEndpoints)
