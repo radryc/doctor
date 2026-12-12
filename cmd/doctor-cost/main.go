@@ -71,7 +71,8 @@ func usage(w io.Writer) {
 func normalizeCommand(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("normalize", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	file := flags.String("file", "", "AWS CUR CSV (required)")
+	file := flags.String("file", "", "billing CSV (required)")
+	provider := flags.String("provider", "aws", "aws|gcp")
 	out := flags.String("out", "", "output JSON file (default stdout)")
 	if err := flags.Parse(args); err != nil {
 		return 2
@@ -86,7 +87,16 @@ func normalizeCommand(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer f.Close()
-	rows, err := cost.ParseCURCSV(f)
+	var rows []cost.Row
+	switch strings.ToLower(strings.TrimSpace(*provider)) {
+	case "", "aws", "cur":
+		rows, err = cost.ParseCURCSV(f)
+	case "gcp", "google":
+		rows, err = cost.ParseGCPCSV(f)
+	default:
+		fmt.Fprintf(stderr, "unsupported provider %q (aws|gcp)\n", *provider)
+		return 2
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "normalize: %v\n", err)
 		return 1

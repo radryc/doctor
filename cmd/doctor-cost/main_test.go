@@ -162,3 +162,25 @@ func TestCostPublish(t *testing.T) {
 		t.Fatalf("out=%s", out.String())
 	}
 }
+
+func TestCostNormalizeGCP(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "gcp.csv")
+	body := `billing_account_id,service.description,sku.id,sku.description,usage_start_time,usage_end_time,project.id,location.region,cost,currency,labels
+ABC,Compute Engine,sku-1,N1,2026-12-01T00:00:00Z,2026-12-02T00:00:00Z,payments,us-central1,4.50,USD,"[{""key"":""partition"",""value"":""payments""}]"
+`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := realMain([]string{"normalize", "--file", path, "--provider", "gcp", "--format", "json"}, &out, &errOut); code != 0 {
+		// normalize does not have --format; retry without it.
+		out.Reset()
+		if code := realMain([]string{"normalize", "--file", path, "--provider", "gcp"}, &out, &errOut); code != 0 {
+			t.Fatalf("code=%d stderr=%s", code, errOut.String())
+		}
+	}
+	if !strings.Contains(out.String(), `"provider": "gcp"`) || !strings.Contains(out.String(), `"team"`) && !strings.Contains(out.String(), `"partition"`) {
+		t.Fatalf("out=%s", out.String())
+	}
+}
