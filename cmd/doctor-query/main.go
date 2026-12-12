@@ -445,7 +445,7 @@ func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *
 		log.Printf("WARNING: authentication disabled; telemetry APIs (including /api/v1) are PUBLIC. " +
 			"Set DOCTOR_OIDC_ISSUER/AUDIENCE or DOCTOR_BREAK_GLASS_TOKEN to require authentication")
 	}
-	middleware := auth.NewMiddleware(verifier, cfg.AuthRequire, cfg.AuthExemptPaths, log.Default())
+	middleware := auth.NewMiddleware(verifier, cfg.AuthRequire, authCfg.ExemptPaths, log.Default())
 
 	webAuth, err := auth.NewWebAuthenticator(ctx, authCfg, verifier)
 	if err != nil {
