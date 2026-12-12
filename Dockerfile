@@ -7,7 +7,7 @@ RUN npm ci
 COPY frontend/ .
 RUN npm run build
 
-FROM golang:1.26.11 AS build
+FROM golang:1.26.12 AS build
 ARG TARGETARCH=amd64
 
 ARG DOCTOR_SERVICE=doctor-ingest
