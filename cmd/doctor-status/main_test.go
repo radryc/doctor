@@ -245,3 +245,62 @@ func TestPageUpsert(t *testing.T) {
 		t.Fatalf("invalid page = %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestObservationPrecedence(t *testing.T) {
+	srv, _, now := statusTestServer(t)
+	page := status.Page{
+		ID: "obs", Name: "Observability", Tenant: "default", Visibility: "internal",
+		Components: []status.Component{{
+			ID: "api", Name: "API",
+			Sources: []status.Source{
+				{Kind: "partition", Partition: "api", Mapping: map[string]status.State{"failing": status.StateMajorOutage}},
+				{Kind: "slo", SLO: "api-avail", Mapping: map[string]status.State{"fast_burn": status.StateDegraded}},
+			},
+		}},
+	}
+	if rec := statusRequest(t, srv, http.MethodPost, "/status/pages", page, nil); rec.Code != http.StatusCreated {
+		t.Fatalf("page = %d %s", rec.Code, rec.Body.String())
+	}
+	putObservation := func(body map[string]any) *httptest.ResponseRecorder {
+		return statusRequest(t, srv, http.MethodPut, "/status/obs/observations", body, nil)
+	}
+	stateOf := func() status.State {
+		rec := statusRequest(t, srv, http.MethodGet, "/status/obs", nil, nil)
+		var view pageView
+		if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
+			t.Fatal(err)
+		}
+		return view.Components[0].State
+	}
+
+	if rec := putObservation(map[string]any{"component": "api", "partitionState": "failing"}); rec.Code != http.StatusOK {
+		t.Fatalf("partition observation = %d %s", rec.Code, rec.Body.String())
+	}
+	if got := stateOf(); got != status.StateMajorOutage {
+		t.Fatalf("partition state = %s", got)
+	}
+	if rec := putObservation(map[string]any{"component": "api", "sloState": "fast_burn"}); rec.Code != http.StatusOK {
+		t.Fatalf("slo observation = %d", rec.Code)
+	}
+	if got := stateOf(); got != status.StateDegraded {
+		t.Fatalf("slo state = %s", got)
+	}
+	// Incident overrides both the SLO and an active maintenance window.
+	if rec := statusRequest(t, srv, http.MethodPost, "/status/obs/maintenance", maintenanceRequest{
+		ID: "mw", From: now.Add(-time.Minute), To: now.Add(time.Hour),
+	}, nil); rec.Code != http.StatusCreated {
+		t.Fatalf("maintenance = %d", rec.Code)
+	}
+	if got := stateOf(); got != status.StateMaintenance {
+		t.Fatalf("maintenance state = %s", got)
+	}
+	if rec := putObservation(map[string]any{"component": "api", "incident": "degraded_performance"}); rec.Code != http.StatusOK {
+		t.Fatalf("incident observation = %d", rec.Code)
+	}
+	if got := stateOf(); got != status.StateDegraded {
+		t.Fatalf("incident state = %s", got)
+	}
+	if rec := putObservation(map[string]any{"component": "nope"}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("unknown component = %d", rec.Code)
+	}
+}

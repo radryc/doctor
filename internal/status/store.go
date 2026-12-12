@@ -2,6 +2,7 @@ package status
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -37,6 +38,14 @@ func (s *Store) pagePath(tenant, page string) string {
 
 func (s *Store) pagesDir(tenant string) string {
 	return fmt.Sprintf("%s/pages/%s", s.Root, tenant)
+}
+
+func (s *Store) observationDir(tenant, page string) string {
+	return fmt.Sprintf("%s/observations/%s/%s", s.Root, tenant, page)
+}
+
+func (s *Store) observationPath(tenant, page, component string) string {
+	return s.observationDir(tenant, page) + "/" + component + ".json"
 }
 
 func (s *Store) maintenanceDir(tenant, page string) string {
@@ -198,6 +207,50 @@ func (s *Store) PutMaintenance(ctx context.Context, m Maintenance) error {
 		Content:           data,
 		ExpectedVersionID: s.latestVersion(ctx, path),
 	}}, doctorstore.MutationContext{PrincipalID: s.Principal, Reason: "status maintenance update"})
+	return err
+}
+
+// GetObservation loads one component observation.
+func (s *Store) GetObservation(ctx context.Context, tenant, page, component string) (*Observation, string, error) {
+	path := s.observationPath(tenant, page, component)
+	data, err := s.Files.ReadFile(ctx, path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, "absent", nil
+		}
+		return nil, "", err
+	}
+	var obs Observation
+	if err := json.Unmarshal(data, &obs); err != nil {
+		return nil, "", fmt.Errorf("status: decode observation: %w", err)
+	}
+	version := s.latestVersion(ctx, path)
+	if strings.TrimSpace(version) == "" {
+		version = "absent"
+	}
+	return &obs, version, nil
+}
+
+// PutObservation creates or replaces a component observation.
+func (s *Store) PutObservation(ctx context.Context, obs Observation, expected string) error {
+	if err := obs.Validate(); err != nil {
+		return err
+	}
+	obs.Version = 1
+	obs.UpdatedAt = time.Now().UTC()
+	data, err := json.Marshal(obs)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(expected) == "" {
+		expected = "absent"
+	}
+	path := s.observationPath(obs.Tenant, obs.Page, obs.Component)
+	_, err = s.Files.UpsertPaths(ctx, s.Token, []doctorstore.PathWrite{{
+		LogicalPath:       path,
+		Content:           data,
+		ExpectedVersionID: expected,
+	}}, doctorstore.MutationContext{PrincipalID: s.Principal, Reason: "status observation update"})
 	return err
 }
 

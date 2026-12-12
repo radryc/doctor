@@ -219,6 +219,8 @@ func (s *server) handleStatusRoute(w http.ResponseWriter, r *http.Request) {
 		s.handleFeed(w, r, pageName)
 	case len(parts) == 2 && parts[1] == "maintenance":
 		s.handleMaintenance(w, r, pageName)
+	case len(parts) == 2 && parts[1] == "observations":
+		s.handleObservations(w, r, pageName)
 	case len(parts) == 2 && parts[1] == "updates" && r.Method == http.MethodPost:
 		s.handleCreateUpdate(w, r, pageName)
 	case len(parts) >= 3 && parts[1] == "updates":
@@ -383,6 +385,57 @@ func (s *server) handleFeed(w http.ResponseWriter, r *http.Request, name string)
 		return
 	}
 	_, _ = w.Write([]byte(body.String()))
+}
+
+func (s *server) handleObservations(w http.ResponseWriter, r *http.Request, pageName string) {
+	page, _, err := s.store.GetPage(r.Context(), s.tenant(r), pageName)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if page == nil || !s.visible(page) {
+		writeError(w, http.StatusNotFound, "page not found")
+		return
+	}
+	if r.Method != http.MethodPut {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var obs status.Observation
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&obs); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	obs.Tenant = s.tenant(r)
+	obs.Page = pageName
+	if err := obs.Validate(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	found := false
+	for _, component := range page.Components {
+		if component.ID == obs.Component {
+			found = true
+			break
+		}
+	}
+	if !found {
+		writeError(w, http.StatusBadRequest, "unknown component "+obs.Component)
+		return
+	}
+	_, version, err := s.store.GetObservation(r.Context(), obs.Tenant, pageName, obs.Component)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if version == "" {
+		version = "absent"
+	}
+	if err := s.store.PutObservation(r.Context(), obs, version); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSONStatus(w, http.StatusOK, obs)
 }
 
 func (s *server) handleMaintenance(w http.ResponseWriter, r *http.Request, pageName string) {
@@ -598,6 +651,13 @@ func (s *server) view(ctx context.Context, page *status.Page) pageView {
 	}
 	for _, component := range page.Components {
 		obs := status.Observations{Maintenance: active["*"] || active[component.ID]}
+		if stored, _, err := s.store.GetObservation(ctx, s.tenantFromContext(ctx, page), page.ID, component.ID); err == nil && stored != nil {
+			obs.Incident = stored.Incident
+			obs.SLOState = stored.SLOState
+			obs.ProbeUp = stored.ProbeUp
+			obs.PartitionState = stored.PartitionState
+			obs.Stale = stored.Stale
+		}
 		state, _ := status.Derive(component, obs, nil, now)
 		view.Components = append(view.Components, componentView{
 			ID: component.ID, Name: component.Name, Group: component.Group,

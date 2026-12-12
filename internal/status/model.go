@@ -84,6 +84,36 @@ type Maintenance struct {
 	Description string    `json:"description,omitempty" yaml:"description,omitempty"`
 }
 
+// Observation is the externally supplied set of live inputs for one
+// component. A collector (Sentinel/probe/partition sync) writes it; the status
+// service applies the precedence and hysteresis rules.
+type Observation struct {
+	Version        int       `json:"version" yaml:"version"`
+	Tenant         string    `json:"tenant,omitempty" yaml:"tenant,omitempty"`
+	Page           string    `json:"page" yaml:"page"`
+	Component      string    `json:"component" yaml:"component"`
+	Incident       *State    `json:"incident,omitempty" yaml:"incident,omitempty"`
+	SLOState       string    `json:"sloState,omitempty" yaml:"sloState,omitempty"`
+	ProbeUp        *bool     `json:"probeUp,omitempty" yaml:"probeUp,omitempty"`
+	PartitionState string    `json:"partitionState,omitempty" yaml:"partitionState,omitempty"`
+	Stale          bool      `json:"stale,omitempty" yaml:"stale,omitempty"`
+	UpdatedAt      time.Time `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+}
+
+// Validate checks one observation.
+func (o *Observation) Validate() error {
+	if strings.TrimSpace(o.Page) == "" {
+		return fmt.Errorf("status: observation requires a page")
+	}
+	if strings.TrimSpace(o.Component) == "" {
+		return fmt.Errorf("status: observation requires a component")
+	}
+	if o.Incident != nil && !o.Incident.Valid() {
+		return fmt.Errorf("status: observation incident state %q is invalid", *o.Incident)
+	}
+	return nil
+}
+
 // UpdateStatus is the lifecycle status of a manual incident update.
 type UpdateStatus string
 
