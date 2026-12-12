@@ -657,6 +657,12 @@ export const api = {
       `/v1/oncall/resolve?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
     ),
 
+  getBackupCatalog: () =>
+    fetchJSON<{
+      catalog: { component: string; rpo: number; rto: number; method: string; cadence: string }[];
+      restoreOrder: string[];
+    }>("/v1/backup/catalog"),
+
   getErrors: (tenant: string, partition: string, status?: string) =>
     fetchJSON<{ tenant: string; partition: string; issues: ErrorIssue[] }>(
       `/v1/errors?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}${

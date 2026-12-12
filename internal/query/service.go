@@ -998,6 +998,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/v2/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/services/discover", s.handleServiceDiscovery)
 	mux.HandleFunc("/v1/services/suggest", s.handleServiceSuggest)
+	mux.HandleFunc("/v1/backup/catalog", s.handleBackupCatalog)
 	mux.HandleFunc("/v1/cost/", s.handleCostRouter)
 	mux.HandleFunc("/v1/cost", s.handleCostRouter)
 	mux.HandleFunc("/v1/errors", s.handleErrorsRouter)
