@@ -53,6 +53,8 @@ type LogRuleSpec struct {
 	Window         Duration        `json:"window,omitempty" yaml:"window,omitempty"`
 	Condition      RecordCondition `json:"condition" yaml:"condition"`
 	LabelAllowlist []string        `json:"labelAllowlist,omitempty" yaml:"labelAllowlist,omitempty"`
+	// RatioBase is the total selector for a ratio condition; matching/base.
+	RatioBase string `json:"ratioBase,omitempty" yaml:"ratioBase,omitempty"`
 }
 
 // TraceRuleSpec is one trace-based alert rule.
@@ -61,6 +63,8 @@ type TraceRuleSpec struct {
 	Window         Duration        `json:"window,omitempty" yaml:"window,omitempty"`
 	Condition      RecordCondition `json:"condition" yaml:"condition"`
 	LabelAllowlist []string        `json:"labelAllowlist,omitempty" yaml:"labelAllowlist,omitempty"`
+	// RatioBase is the total query for a ratio condition; matching/base.
+	RatioBase string `json:"ratioBase,omitempty" yaml:"ratioBase,omitempty"`
 }
 
 // WindowOrDefault returns the look-back window (default 5m).
@@ -81,11 +85,17 @@ func (s TraceRuleSpec) WindowOrDefault() time.Duration {
 
 // Validate checks a log rule. v1 supports count/rate/absent; ratio is rejected.
 func (s LogRuleSpec) Validate() error {
+	if s.Condition.Type == CondRatio && strings.TrimSpace(s.RatioBase) == "" {
+		return fmt.Errorf("alerting: log ratio rule requires ratioBase")
+	}
 	return validateRecordRule(s.Selector, s.Window, s.Condition, s.LabelAllowlist, "log")
 }
 
 // Validate checks a trace rule.
 func (s TraceRuleSpec) Validate() error {
+	if s.Condition.Type == CondRatio && strings.TrimSpace(s.RatioBase) == "" {
+		return fmt.Errorf("alerting: trace ratio rule requires ratioBase")
+	}
 	return validateRecordRule(s.Query, s.Window, s.Condition, s.LabelAllowlist, "trace")
 }
 
@@ -133,9 +143,7 @@ func validateRecordRule(selector string, window Duration, cond RecordCondition, 
 		return fmt.Errorf("alerting: %s rule window must be at most 24h", kind)
 	}
 	switch cond.Type {
-	case CondCount, CondRate, CondAbsent:
-	case CondRatio:
-		return fmt.Errorf("alerting: %s ratio condition is phase 2/3, not v1", kind)
+	case CondCount, CondRate, CondAbsent, CondRatio:
 	default:
 		return fmt.Errorf("alerting: unsupported %s condition type %q (count|rate|absent)", kind, cond.Type)
 	}
@@ -167,6 +175,13 @@ func EvaluateLogRule(ctx context.Context, q CountQuerier, tenant, partition stri
 		return false, 0, err
 	}
 	value := recordValue(rule.Condition, count, window)
+	if rule.Condition.Type == CondRatio {
+		total, err := q.CountLogs(ctx, tenant, partition, rule.RatioBase, at.Add(-window), at)
+		if err != nil {
+			return false, 0, err
+		}
+		value = ratioValue(count, total)
+	}
 	return compareRecordCondition(rule.Condition, value), value, nil
 }
 
@@ -181,7 +196,21 @@ func EvaluateTraceRule(ctx context.Context, q CountQuerier, tenant, partition st
 		return false, 0, err
 	}
 	value := recordValue(rule.Condition, count, window)
+	if rule.Condition.Type == CondRatio {
+		total, err := q.CountTraces(ctx, tenant, partition, rule.RatioBase, at.Add(-window), at)
+		if err != nil {
+			return false, 0, err
+		}
+		value = ratioValue(count, total)
+	}
 	return compareRecordCondition(rule.Condition, value), value, nil
+}
+
+func ratioValue(matching, total int64) float64 {
+	if total <= 0 {
+		return 0
+	}
+	return float64(matching) / float64(total)
 }
 
 func recordValue(cond RecordCondition, count int64, window time.Duration) float64 {

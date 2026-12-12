@@ -137,3 +137,43 @@ func TestRecordRuleLabelAllowlist(t *testing.T) {
 		}
 	}
 }
+
+type selectorCountQuerier struct{ counts map[string]int64 }
+
+func (q selectorCountQuerier) CountLogs(_ context.Context, _, _, selector string, _, _ time.Time) (int64, error) {
+	return q.counts[selector], nil
+}
+func (q selectorCountQuerier) CountTraces(_ context.Context, _, _, query string, _, _ time.Time) (int64, error) {
+	return q.counts[query], nil
+}
+
+func TestEvaluateLogRatioRule(t *testing.T) {
+	q := selectorCountQuerier{counts: map[string]int64{
+		`{service="api"} |= "error"`: 5,
+		`{service="api"}`:            100,
+	}}
+	rule := LogRuleSpec{
+		Selector:  `{service="api"} |= "error"`,
+		RatioBase: `{service="api"}`,
+		Condition: RecordCondition{Type: CondRatio, Operator: ">", Threshold: 0.2},
+	}
+	fire, value, err := EvaluateLogRule(context.Background(), q, "default", "api", rule, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fire || value != 0.05 {
+		t.Fatalf("ratio fire=%v value=%v", fire, value)
+	}
+	rule.Condition.Threshold = 0.01
+	if fire, _, _ := EvaluateLogRule(context.Background(), q, "default", "api", rule, time.Now()); !fire {
+		t.Fatal("ratio below threshold should fire")
+	}
+	if err := (LogRuleSpec{Selector: "x", Condition: RecordCondition{Type: CondRatio}}).Validate(); err == nil {
+		t.Fatal("ratio without base should fail validation")
+	}
+	if _, _, err := EvaluateLogRule(context.Background(), q, "default", "api", LogRuleSpec{
+		Selector: "z", RatioBase: "z", Condition: RecordCondition{Type: CondRatio, Operator: ">", Threshold: 0.1},
+	}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
