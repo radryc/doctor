@@ -155,6 +155,7 @@ func main() {
 		svc.SetDashboardStore(dashStore)
 		svc.SetErrorStore(appobs.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/errors"))
 		svc.SetCostStore(costpkg.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/cost"))
+		go svc.CostMetricsLoop(ctx)
 	}
 
 	// Repo-managed access policy: filter logs and traces per partition. The

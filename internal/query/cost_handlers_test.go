@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 	"github.com/radryc/doctor/internal/cost"
 )
 
@@ -117,4 +119,38 @@ func TestCostIngest(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad ingest = %d", rec.Code)
 	}
+}
+
+func TestRefreshCostMetrics(t *testing.T) {
+	svc := costTestService()
+	svc.RefreshCostMetrics(context.Background())
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var usd, coverage float64
+	for _, family := range families {
+		switch family.GetName() {
+		case "strata_cost_usd_total":
+			for _, metric := range family.GetMetric() {
+				if labelValue(metric, "partition") == "payments" {
+					usd = metric.GetGauge().GetValue()
+				}
+			}
+		case "strata_cost_coverage_ratio":
+			coverage = family.GetMetric()[0].GetGauge().GetValue()
+		}
+	}
+	if usd != 15 || coverage != 1 {
+		t.Fatalf("usd=%v coverage=%v", usd, coverage)
+	}
+}
+
+func labelValue(metric *dto.Metric, name string) string {
+	for _, label := range metric.GetLabel() {
+		if label.GetName() == name {
+			return label.GetValue()
+		}
+	}
+	return ""
 }
