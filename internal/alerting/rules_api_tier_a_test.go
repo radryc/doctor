@@ -237,3 +237,63 @@ func TestAPIRawBodyHelper(t *testing.T) {
 		t.Fatalf("raw helper = %d", rec.Code)
 	}
 }
+
+func TestRulePreviewAPILogTrace(t *testing.T) {
+	api, _ := testAPI(t)
+
+	rec := tierAReq(t, api, http.MethodPost, "/v1/alerts/rules/preview?tenant=default&partition=payments", map[string]any{
+		"kind": "log",
+		"log":  map[string]any{"selector": "{service=\"api\"}", "condition": map[string]any{"type": "count", "operator": "gt", "threshold": 5}},
+	})
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("log preview without count backend = %d", rec.Code)
+	}
+
+	api.Service.CountQuerier = &fakeCountQuerier{logs: 7, traces: 2}
+	rec = tierAReq(t, api, http.MethodPost, "/v1/alerts/rules/preview?tenant=default&partition=payments", map[string]any{
+		"kind": "log",
+		"log":  map[string]any{"selector": "{service=\"api\"}", "condition": map[string]any{"type": "count", "operator": "gt", "threshold": 5}},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("log preview = %d %s", rec.Code, rec.Body.String())
+	}
+	var preview struct {
+		Kind      string `json:"kind"`
+		Value     string `json:"value"`
+		WouldFire bool   `json:"wouldFire"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &preview); err != nil {
+		t.Fatal(err)
+	}
+	if preview.Kind != "log" || preview.Value != "7" || !preview.WouldFire {
+		t.Fatalf("log preview = %#v", preview)
+	}
+
+	rec = tierAReq(t, api, http.MethodPost, "/v1/alerts/rules/preview?tenant=default&partition=payments", map[string]any{
+		"kind":  "trace",
+		"trace": map[string]any{"query": "{ status = error }", "condition": map[string]any{"type": "count", "operator": "gte", "threshold": 2}},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("trace preview = %d %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &preview); err != nil {
+		t.Fatal(err)
+	}
+	if preview.Kind != "trace" || preview.Value != "2" || !preview.WouldFire {
+		t.Fatalf("trace preview = %#v", preview)
+	}
+
+	rec = tierAReq(t, api, http.MethodPost, "/v1/alerts/rules/preview?tenant=default&partition=payments", map[string]any{
+		"kind": "log",
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing log spec = %d", rec.Code)
+	}
+	rec = tierAReq(t, api, http.MethodPost, "/v1/alerts/rules/preview?tenant=default&partition=payments", map[string]any{
+		"kind": "log",
+		"log":  map[string]any{"selector": "", "condition": map[string]any{"type": "count", "operator": "gt", "threshold": 1}},
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid log spec = %d", rec.Code)
+	}
+}

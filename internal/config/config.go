@@ -153,35 +153,36 @@ type MetricBufferConfig struct {
 }
 
 type IngestConfig struct {
-	DefaultTenant       string
-	TenantHeader        string
-	AuthToken           string
-	AuthTokensFile      string
-	AllowedTenants      []string
-	MemoryLimitBytes    int64
-	TLSCertFile         string
-	TLSKeyFile          string
-	GRPCTLSCertFile     string
-	GRPCTLSKeyFile      string
-	GRPCMTLSMode        string
-	GRPCMTLSCAFile      string
-	HTTPMTLSMode        string
-	HTTPMTLSCAFile      string
-	GRPCAddr            string
-	HTTPAddr            string
-	DebugEnabled        bool
-	DebugAddr           string
-	MonoFSLogEngineAddr string
-	MonoFSRouterAddr    string
-	MonoFSToken         string
-	MonoFSClientID      string
-	TraceBuffer         TraceBufferConfig
-	LogBuffer           LogBufferConfig
-	MetricBuffer        MetricBufferConfig
-	Privacy             PrivacyConfig
-	WAL                 WALConfig
-	Pipeline            PipelineConfig
-	Quota               QuotaConfig
+	DefaultTenant        string
+	TenantHeader         string
+	AuthToken            string
+	AuthTokensFile       string
+	AllowedTenants       []string
+	AllowUnscopedMetrics bool
+	MemoryLimitBytes     int64
+	TLSCertFile          string
+	TLSKeyFile           string
+	GRPCTLSCertFile      string
+	GRPCTLSKeyFile       string
+	GRPCMTLSMode         string
+	GRPCMTLSCAFile       string
+	HTTPMTLSMode         string
+	HTTPMTLSCAFile       string
+	GRPCAddr             string
+	HTTPAddr             string
+	DebugEnabled         bool
+	DebugAddr            string
+	MonoFSLogEngineAddr  string
+	MonoFSRouterAddr     string
+	MonoFSToken          string
+	MonoFSClientID       string
+	TraceBuffer          TraceBufferConfig
+	LogBuffer            LogBufferConfig
+	MetricBuffer         MetricBufferConfig
+	Privacy              PrivacyConfig
+	WAL                  WALConfig
+	Pipeline             PipelineConfig
+	Quota                QuotaConfig
 }
 
 type QueryConfig struct {
@@ -199,10 +200,16 @@ type QueryConfig struct {
 	SentinelURL            string
 	SentinelServiceToken   string
 	SentinelIdentitySecret string
+	OnCallURL              string
+	OnCallServiceToken     string
 	RulesAPIToken          string
 	InternalIdentitySecret string
 	AWSEnabled             bool
 	AWSBackendURL          string
+	RUMEnabled             bool
+	RUMAllowedOrigins      []string
+	RUMRatePerMinute       int
+	RUMStoreRoot           string
 	AWSBackendToken        string
 	GCPEnabled             bool
 	GCPBackendURL          string
@@ -270,6 +277,7 @@ type QueryConfig struct {
 
 	AccessResolver          string
 	AccessMode              string
+	MetricsACL              string
 	AccessEnforceLogs       bool
 	AccessEnforceTraces     bool
 	AccessTeamMapping       string
@@ -317,6 +325,8 @@ type RulesConfig struct {
 	RulerID                string
 	StoreRoot              string
 	PollInterval           time.Duration
+	RequirePartitionLabel  bool
+	ScopePartition         bool
 	MonoFSLogEngineAddr    string
 	MonoFSToken            string
 	MonoFSClientID         string
@@ -352,6 +362,8 @@ func LoadRules(service string) RulesConfig {
 		RulerID:                rulerID,
 		StoreRoot:              envString("DOCTOR_RULES_STORE_ROOT", "/doctor/v1/rules"),
 		PollInterval:           envDuration("DOCTOR_RULES_POLL_INTERVAL", 30*time.Second),
+		RequirePartitionLabel:  envBool("DOCTOR_RULES_REQUIRE_PARTITION_LABEL", false),
+		ScopePartition:         envBool("DOCTOR_RULES_SCOPE_PARTITION", false),
 		MonoFSLogEngineAddr:    envString("DOCTOR_MONOFS_LOGENGINE_ADDR", ""),
 		MonoFSToken:            envString("DOCTOR_MONOFS_TOKEN", ""),
 		MonoFSClientID:         envString("DOCTOR_MONOFS_CLIENT_ID", "doctor-rules"),
@@ -400,7 +412,11 @@ type SentinelConfig struct {
 	// UIBaseURL is the browser-facing Doctor origin (for example
 	// http://localhost:18080). Sentinels add doctor.*_url annotations to
 	// alerts so notifications link to logs, traces, and metrics.
-	UIBaseURL            string
+	UIBaseURL string
+	// StatusURL points at doctor-status for draft incident updates.
+	StatusURL            string
+	StatusToken          string
+	StatusPage           string
 	WebhookRequireHTTPS  bool
 	WebhookAllowPrivate  bool
 	WebhookAllowLoopback bool
@@ -492,6 +508,9 @@ func LoadSentinel(service string) SentinelConfig {
 		GuardianUIURL:        envString("DOCTOR_GUARDIAN_UI_URL", envString("DOCTOR_SENTINEL_GUARDIAN_URL", envString("DOCTOR_GUARDIAN_API_URL", ""))),
 		GuardianToken:        envString("DOCTOR_SENTINEL_GUARDIAN_TOKEN", envString("DOCTOR_GUARDIAN_TOKEN", "")),
 		GuardianPollInterval: envDuration("DOCTOR_SENTINEL_GUARDIAN_POLL_INTERVAL", 30*time.Second),
+		StatusURL:            envString("DOCTOR_SENTINEL_STATUS_URL", envString("DOCTOR_STATUS_URL", "")),
+		StatusToken:          envString("DOCTOR_SENTINEL_STATUS_TOKEN", envString("DOCTOR_STATUS_TOKEN", "")),
+		StatusPage:           envString("DOCTOR_SENTINEL_STATUS_PAGE", "public"),
 		ServiceToken:         envString("DOCTOR_SENTINEL_SERVICE_TOKEN", ""),
 		IdentityHMACSecret:   envString("DOCTOR_SENTINEL_IDENTITY_SECRET", ""),
 		AuthAllowAll:         envBool("DOCTOR_SENTINEL_AUTH_ALLOW_ALL", false),
@@ -550,30 +569,157 @@ func LoadSentinel(service string) SentinelConfig {
 	}
 }
 
-func LoadIngest(service string) (IngestConfig, error) {
-	cfg := IngestConfig{
-		DefaultTenant:       envString("DOCTOR_DEFAULT_TENANT", "default"),
-		TenantHeader:        envString("DOCTOR_TENANT_HEADER", "X-Doctor-Tenant"),
-		AuthToken:           envString("DOCTOR_INGEST_AUTH_TOKEN", ""),
-		AuthTokensFile:      envString("DOCTOR_INGEST_TOKENS_FILE", ""),
-		AllowedTenants:      envCSV("DOCTOR_INGEST_ALLOWED_TENANTS", nil),
-		MemoryLimitBytes:    envInt64("DOCTOR_MEMORY_LIMIT_BYTES", 858<<20),
+// OnCallConfig holds doctor-oncall settings. Phase 0 is read-only: the binary
+// resolves "who is on call" from static config or stored schedules; provider
+// adapters and escalation timers are added in later phases.
+type OnCallConfig struct {
+	Enabled        bool
+	HTTPAddr       string
+	StoreRoot      string
+	DefaultTenant  string
+	MonoFSAddr     string
+	MonoFSToken    string
+	MonoFSClientID string
+	ServiceToken   string
+	AuthRequire    bool
+	TLSCertFile    string
+	TLSKeyFile     string
+
+	// Provider selects the resolver: static|schedule (phase 0), and
+	// goalert|fcb|pagerduty in phase 1.
+	Provider        string
+	StaticUser      string
+	RunbookURL      string
+	GuardianURL     string
+	GuardianToken   string
+	ProviderTimeout time.Duration
+
+	GoAlertBaseURL   string
+	GoAlertToken     string
+	FCBBaseURL       string
+	FCBToken         string
+	PagerDutyBaseURL string
+	PagerDutyToken   string
+	AckSecret        string
+}
+
+// LoadOnCall loads the doctor-oncall configuration from the environment.
+func LoadOnCall(service string) OnCallConfig {
+	provider := envString("DOCTOR_ONCALL_PROVIDER", "static")
+	if provider == "" {
+		provider = "static"
+	}
+	return OnCallConfig{
+		Enabled:        envBool("DOCTOR_ONCALL_ENABLED", false),
+		HTTPAddr:       envString("DOCTOR_ONCALL_HTTP_ADDR", ":18083"),
+		StoreRoot:      envString("DOCTOR_ONCALL_STORE_ROOT", "/doctor/v1/oncall"),
+		DefaultTenant:  envString("DOCTOR_ONCALL_DEFAULT_TENANT", envString("DOCTOR_DEFAULT_TENANT", "default")),
+		MonoFSAddr:     envString("DOCTOR_ONCALL_MONOFS_ADDR", envString("DOCTOR_MONOFS_LOGENGINE_ADDR", "")),
+		MonoFSToken:    envString("DOCTOR_ONCALL_MONOFS_TOKEN", envString("DOCTOR_MONOFS_TOKEN", "")),
+		MonoFSClientID: envString("DOCTOR_ONCALL_MONOFS_CLIENT_ID", "doctor-oncall"),
+		ServiceToken:   envString("DOCTOR_ONCALL_SERVICE_TOKEN", ""),
+		// Read-only phase 0 defaults to anonymous so local development works;
+		// set a service token to require auth.
+		AuthRequire:      envBool("DOCTOR_ONCALL_AUTH_REQUIRE", envString("DOCTOR_ONCALL_SERVICE_TOKEN", "") != ""),
+		TLSCertFile:      envString("DOCTOR_TLS_CERT_FILE", ""),
+		TLSKeyFile:       envString("DOCTOR_TLS_KEY_FILE", ""),
+		Provider:         provider,
+		StaticUser:       envString("DOCTOR_ONCALL_STATIC_USER", ""),
+		RunbookURL:       envString("DOCTOR_ONCALL_RUNBOOK_URL", ""),
+		ProviderTimeout:  envDuration("DOCTOR_ONCALL_PROVIDER_TIMEOUT", 10*time.Second),
+		GoAlertBaseURL:   envString("DOCTOR_ONCALL_GOALERT_URL", ""),
+		GoAlertToken:     envString("DOCTOR_ONCALL_GOALERT_TOKEN", ""),
+		FCBBaseURL:       envString("DOCTOR_ONCALL_FCB_URL", ""),
+		FCBToken:         envString("DOCTOR_ONCALL_FCB_TOKEN", ""),
+		PagerDutyBaseURL: envString("DOCTOR_ONCALL_PAGERDUTY_URL", "https://api.pagerduty.com"),
+		PagerDutyToken:   envString("DOCTOR_ONCALL_PAGERDUTY_TOKEN", ""),
+		AckSecret:        envString("DOCTOR_ONCALL_ACK_SECRET", ""),
+	}
+}
+
+// StatusConfig holds doctor-status settings (P0-02).
+type StatusConfig struct {
+	Enabled        bool
+	HTTPAddr       string
+	StoreRoot      string
+	DefaultTenant  string
+	MonoFSAddr     string
+	MonoFSToken    string
+	MonoFSClientID string
+	ServiceToken   string
+	AuthRequire    bool
+	TLSCertFile    string
+	TLSKeyFile     string
+	// Public gates whether public-visibility pages are served.
+	Public bool
+	// Subscriber delivery.
+	WebhookSecret       string
+	WebhookAllowPrivate bool
+	SMTPAddr            string
+	SMTPUsername        string
+	SMTPPassword        string
+	SMTPFrom            string
+	MirrorURL           string
+	MirrorKind          string
+	MirrorToken         string
+	MirrorAllowPrivate  bool
+	EmbedSecret         string
+}
+
+// LoadStatus loads the doctor-status configuration from the environment.
+func LoadStatus(service string) StatusConfig {
+	return StatusConfig{
+		Enabled:             envBool("DOCTOR_STATUS_ENABLED", false),
+		HTTPAddr:            envString("DOCTOR_STATUS_HTTP_ADDR", ":18084"),
+		StoreRoot:           envString("DOCTOR_STATUS_STORE_ROOT", "/doctor/v1/status"),
+		DefaultTenant:       envString("DOCTOR_STATUS_DEFAULT_TENANT", envString("DOCTOR_DEFAULT_TENANT", "default")),
+		MonoFSAddr:          envString("DOCTOR_STATUS_MONOFS_ADDR", envString("DOCTOR_MONOFS_LOGENGINE_ADDR", "")),
+		MonoFSToken:         envString("DOCTOR_STATUS_MONOFS_TOKEN", envString("DOCTOR_MONOFS_TOKEN", "")),
+		MonoFSClientID:      envString("DOCTOR_STATUS_MONOFS_CLIENT_ID", "doctor-status"),
+		ServiceToken:        envString("DOCTOR_STATUS_SERVICE_TOKEN", ""),
+		AuthRequire:         envBool("DOCTOR_STATUS_AUTH_REQUIRE", envString("DOCTOR_STATUS_SERVICE_TOKEN", "") != ""),
 		TLSCertFile:         envString("DOCTOR_TLS_CERT_FILE", ""),
 		TLSKeyFile:          envString("DOCTOR_TLS_KEY_FILE", ""),
-		GRPCTLSCertFile:     envString("DOCTOR_GRPC_TLS_CERT_FILE", ""),
-		GRPCTLSKeyFile:      envString("DOCTOR_GRPC_TLS_KEY_FILE", ""),
-		GRPCMTLSMode:        envString("DOCTOR_GRPC_MTLS_MODE", envString("DOCTOR_INGEST_MTLS_MODE", "off")),
-		GRPCMTLSCAFile:      envString("DOCTOR_GRPC_MTLS_CA_FILE", envString("DOCTOR_INGEST_MTLS_CA_FILE", "")),
-		HTTPMTLSMode:        envString("DOCTOR_HTTP_MTLS_MODE", envString("DOCTOR_INGEST_MTLS_MODE", "off")),
-		HTTPMTLSCAFile:      envString("DOCTOR_HTTP_MTLS_CA_FILE", envString("DOCTOR_INGEST_MTLS_CA_FILE", "")),
-		GRPCAddr:            envString("DOCTOR_GRPC_ADDR", ":4317"),
-		HTTPAddr:            envString("DOCTOR_HTTP_ADDR", ":4318"),
-		DebugEnabled:        envBool("DOCTOR_DEBUG_ENABLED", false),
-		DebugAddr:           envString("DOCTOR_DEBUG_ADDR", "127.0.0.1:6060"),
-		MonoFSLogEngineAddr: envString("DOCTOR_MONOFS_LOGENGINE_ADDR", ""),
-		MonoFSRouterAddr:    envString("DOCTOR_MONOFS_ROUTER_ADDR", ""),
-		MonoFSToken:         envString("DOCTOR_MONOFS_TOKEN", ""),
-		MonoFSClientID:      envString("DOCTOR_MONOFS_CLIENT_ID", "doctor-ingest"),
+		Public:              envBool("DOCTOR_STATUS_PUBLIC", false),
+		WebhookSecret:       envString("DOCTOR_STATUS_WEBHOOK_SECRET", ""),
+		WebhookAllowPrivate: envBool("DOCTOR_STATUS_WEBHOOK_ALLOW_PRIVATE", false),
+		SMTPAddr:            envString("DOCTOR_STATUS_SMTP_ADDR", ""),
+		SMTPUsername:        envString("DOCTOR_STATUS_SMTP_USERNAME", ""),
+		SMTPPassword:        envString("DOCTOR_STATUS_SMTP_PASSWORD", ""),
+		SMTPFrom:            envString("DOCTOR_STATUS_SMTP_FROM", ""),
+		MirrorURL:           envString("DOCTOR_STATUS_MIRROR_URL", ""),
+		MirrorKind:          envString("DOCTOR_STATUS_MIRROR_KIND", "slack"),
+		MirrorToken:         envString("DOCTOR_STATUS_MIRROR_TOKEN", ""),
+		MirrorAllowPrivate:  envBool("DOCTOR_STATUS_MIRROR_ALLOW_PRIVATE", false),
+		EmbedSecret:         envString("DOCTOR_STATUS_EMBED_SECRET", ""),
+	}
+}
+
+func LoadIngest(service string) (IngestConfig, error) {
+	cfg := IngestConfig{
+		DefaultTenant:        envString("DOCTOR_DEFAULT_TENANT", "default"),
+		TenantHeader:         envString("DOCTOR_TENANT_HEADER", "X-Doctor-Tenant"),
+		AuthToken:            envString("DOCTOR_INGEST_AUTH_TOKEN", ""),
+		AuthTokensFile:       envString("DOCTOR_INGEST_TOKENS_FILE", ""),
+		AllowedTenants:       envCSV("DOCTOR_INGEST_ALLOWED_TENANTS", nil),
+		AllowUnscopedMetrics: envBool("DOCTOR_ALLOW_UNSCOPED_METRICS", true),
+		MemoryLimitBytes:     envInt64("DOCTOR_MEMORY_LIMIT_BYTES", 858<<20),
+		TLSCertFile:          envString("DOCTOR_TLS_CERT_FILE", ""),
+		TLSKeyFile:           envString("DOCTOR_TLS_KEY_FILE", ""),
+		GRPCTLSCertFile:      envString("DOCTOR_GRPC_TLS_CERT_FILE", ""),
+		GRPCTLSKeyFile:       envString("DOCTOR_GRPC_TLS_KEY_FILE", ""),
+		GRPCMTLSMode:         envString("DOCTOR_GRPC_MTLS_MODE", envString("DOCTOR_INGEST_MTLS_MODE", "off")),
+		GRPCMTLSCAFile:       envString("DOCTOR_GRPC_MTLS_CA_FILE", envString("DOCTOR_INGEST_MTLS_CA_FILE", "")),
+		HTTPMTLSMode:         envString("DOCTOR_HTTP_MTLS_MODE", envString("DOCTOR_INGEST_MTLS_MODE", "off")),
+		HTTPMTLSCAFile:       envString("DOCTOR_HTTP_MTLS_CA_FILE", envString("DOCTOR_INGEST_MTLS_CA_FILE", "")),
+		GRPCAddr:             envString("DOCTOR_GRPC_ADDR", ":4317"),
+		HTTPAddr:             envString("DOCTOR_HTTP_ADDR", ":4318"),
+		DebugEnabled:         envBool("DOCTOR_DEBUG_ENABLED", false),
+		DebugAddr:            envString("DOCTOR_DEBUG_ADDR", "127.0.0.1:6060"),
+		MonoFSLogEngineAddr:  envString("DOCTOR_MONOFS_LOGENGINE_ADDR", ""),
+		MonoFSRouterAddr:     envString("DOCTOR_MONOFS_ROUTER_ADDR", ""),
+		MonoFSToken:          envString("DOCTOR_MONOFS_TOKEN", ""),
+		MonoFSClientID:       envString("DOCTOR_MONOFS_CLIENT_ID", "doctor-ingest"),
 		TraceBuffer: TraceBufferConfig{
 			Enabled:         envBool("DOCTOR_TRACE_BUFFER_ENABLED", true),
 			WALDir:          envString("DOCTOR_TRACE_BUFFER_WAL_DIR", ".doctor/trace-buffer"),
@@ -663,9 +809,15 @@ func LoadQuery(service string) QueryConfig {
 		SentinelURL:            envString("DOCTOR_SENTINEL_URL", ""),
 		SentinelServiceToken:   envString("DOCTOR_SENTINEL_SERVICE_TOKEN", ""),
 		SentinelIdentitySecret: envString("DOCTOR_SENTINEL_IDENTITY_SECRET", ""),
+		OnCallURL:              envString("DOCTOR_ONCALL_URL", ""),
+		OnCallServiceToken:     envString("DOCTOR_ONCALL_SERVICE_TOKEN", ""),
 		RulesAPIToken:          envString("DOCTOR_RULES_API_TOKEN", ""),
 		InternalIdentitySecret: envString("DOCTOR_INTERNAL_IDENTITY_SECRET", ""),
 		AWSEnabled:             envBool("DOCTOR_AWS_ENABLED", true),
+		RUMEnabled:             envBool("DOCTOR_RUM_ENABLED", false),
+		RUMAllowedOrigins:      envCSV("DOCTOR_RUM_ALLOWED_ORIGINS", nil),
+		RUMRatePerMinute:       int(envInt64("DOCTOR_RUM_RATE_PER_MINUTE", 600)),
+		RUMStoreRoot:           envString("DOCTOR_RUM_STORE_ROOT", "doctor/v1/rum"),
 		AWSBackendURL:          envString("DOCTOR_AWS_BACKEND_URL", ""),
 		AWSBackendToken:        envString("DOCTOR_AWS_BACKEND_TOKEN", ""),
 		GCPEnabled:             envBool("DOCTOR_GCP_ENABLED", true),
@@ -736,6 +888,7 @@ func LoadQuery(service string) QueryConfig {
 
 		AccessResolver:          envString("DOCTOR_ACCESS_RESOLVER", "owners"),
 		AccessMode:              envString("DOCTOR_ACCESS_MODE", "enforce"),
+		MetricsACL:              envString("DOCTOR_METRICS_ACL", "observe"),
 		AccessEnforceLogs:       envBool("DOCTOR_ACCESS_ENFORCE_LOGS", false),
 		AccessEnforceTraces:     envBool("DOCTOR_ACCESS_ENFORCE_TRACES", false),
 		AccessTeamMapping:       envString("DOCTOR_ACCESS_TEAM_MAPPING", ""),

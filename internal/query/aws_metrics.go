@@ -132,7 +132,48 @@ func (s *Service) filterPrometheusDataForRequest(r *http.Request, data map[strin
 	if s != nil && s.policyGate != nil {
 		canonicalize = s.policyGate.CanonicalPartition
 	}
-	return filterPrometheusDataByIdentityWith(r, data, canonicalize)
+	data = filterPrometheusDataByIdentityWith(r, data, canonicalize)
+	if s != nil && s.policyGate != nil && s.policyGate.MetricsEnforced() {
+		data = s.filterMetricsByACL(r, data)
+	}
+	return data
+}
+
+// filterMetricsByACL drops metric series that carry a guardian_partition the
+// caller may not read. Series without the label are kept: the query was already
+// rewritten to the caller's partitions, so they cannot originate from another
+// one. It is a defense-in-depth layer for federated/router results.
+func (s *Service) filterMetricsByACL(r *http.Request, data map[string]any) map[string]any {
+	if s == nil || s.policyGate == nil || data == nil {
+		return data
+	}
+	id := identityFromContext(r.Context())
+	if s.policyGate.IsAdmin(id) {
+		return data
+	}
+	result := proxy.PrometheusResultSlice(data)
+	filtered := make([]any, 0, len(result))
+	for _, item := range result {
+		entry, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		labels, _ := prometheusSeriesLabels(entry)
+		partition := firstNonEmpty(
+			labels[telemetrylabels.GuardianPartition],
+			labels["guardian.partition"],
+			labels["partition"],
+		)
+		if partition == "" {
+			filtered = append(filtered, item)
+			continue
+		}
+		if allowed, _ := s.policyGate.MetricsAllowed(id, partition); allowed {
+			filtered = append(filtered, item)
+		}
+	}
+	data["result"] = filtered
+	return data
 }
 
 func filterPrometheusDataByIdentityWith(r *http.Request, data map[string]any, canonicalize func(account, region, current string) string) map[string]any {

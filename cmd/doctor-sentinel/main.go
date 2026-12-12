@@ -99,6 +99,13 @@ func main() {
 			}
 		},
 	}
+	if strings.TrimSpace(cfg.MonoFSLogEngineAddr) != "" && strings.TrimSpace(cfg.MonoFSToken) != "" {
+		if logEngine, err := monofsstore.NewLogEngineClientWithToken(ctx, cfg.MonoFSLogEngineAddr, cfg.MonoFSToken); err != nil {
+			log.Printf("sentinel: log recording rules disabled: %v", err)
+		} else {
+			service.RecordWriter = ruler.NewLogEngineWriter(logEngine)
+		}
+	}
 	sloService.Alerts = service
 	go func() {
 		ticker := time.NewTicker(time.Minute)
@@ -115,6 +122,7 @@ func main() {
 
 	if cfg.QueryURL != "" {
 		service.Querier = ruler.NewHTTPQuerier(cfg.QueryURL, cfg.QueryToken, nil)
+		service.CountQuerier = alerting.NewHTTPCountQuerier(cfg.QueryURL, cfg.QueryToken, nil)
 		scheduler := &alerting.RuleScheduler{
 			Load: func(ctx context.Context) ([]alerting.RuleGroupRef, error) {
 				return store.ListRuleGroups(ctx, "")
@@ -226,6 +234,7 @@ func main() {
 			BaseURL:       cfg.IncidentBaseURL,
 			Delivery:      cfg.DeliveryEnabled,
 			AsyncAnalysis: true,
+			Lifecycle:     statusLifecycleHook(cfg.StatusURL, cfg.StatusPage, cfg.StatusToken, nil),
 		}
 		incidentHandler = (&incident.API{
 			Store:              incidentStore,

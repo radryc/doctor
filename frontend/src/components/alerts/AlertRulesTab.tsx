@@ -12,6 +12,7 @@ import type {
   Receiver,
 } from "../../types/alerts";
 import AlertBuilder from "./AlertBuilder";
+import LogTraceRuleBuilder from "./LogTraceRuleBuilder";
 import { defaultSpec, renderSummary } from "./signals";
 
 interface AlertRulesTabProps {
@@ -24,6 +25,30 @@ interface AlertRulesTabProps {
   onReload: () => Promise<void>;
   onNotice: (message: string) => void;
   onError: (message: string) => void;
+}
+
+function ruleKind(rule: AlertRule): "metric" | "log" | "trace" {
+  const kind = String(rule.kind || "").toLowerCase();
+  if (kind === "log" || kind === "trace") return kind;
+  return "metric";
+}
+
+function defaultLogRule(partition: string) {
+  return {
+    selector: `{partition="${partition}"}`,
+    window: "5m",
+    condition: { type: "count", operator: "gt", threshold: 0 },
+    labelAllowlist: ["service", "severity"],
+  };
+}
+
+function defaultTraceRule(partition: string) {
+  return {
+    query: `{ resource.partition = "${partition}" }`,
+    window: "5m",
+    condition: { type: "count", operator: "gt", threshold: 0 },
+    labelAllowlist: ["service", "severity"],
+  };
 }
 
 function newRule(partition: string, index: number): AlertRule {
@@ -160,13 +185,13 @@ export default function AlertRulesTab({
     if (nextMode === "promql" && !rule.expr && rule.spec) {
       try {
         const compiled = await api.compileAlertRule(tenant, partition, rule.spec);
-        updateRule(index, { ...rule, mode: "promql", expr: compiled.expr });
+        updateRule(index, { ...rule, kind: "promql", mode: "promql", expr: compiled.expr, log: null, trace: null });
         return;
       } catch {
         // Keep the spec; the expression can be written or generated on save.
       }
     }
-    updateRule(index, { ...rule, mode: nextMode });
+    updateRule(index, { ...rule, kind: "promql", mode: nextMode, log: null, trace: null });
   };
 
   const save = async () => {
@@ -245,18 +270,37 @@ export default function AlertRulesTab({
   const previewRule = async (index: number) => {
     if (!group) return;
     const rule = group.rules[index];
+    const kind = ruleKind(rule);
     setPreviewError("");
     setPreview(null);
     try {
-      const result = await api.previewAlertRule(
-        tenant,
-        partition,
-        rule.mode === "guided" && rule.spec ? { spec: rule.spec } : { expr: rule.expr }
-      );
+      let body: Parameters<typeof api.previewAlertRule>[2];
+      if (kind === "log") {
+        body = { kind: "log", log: rule.log ?? defaultLogRule(partition) };
+      } else if (kind === "trace") {
+        body = { kind: "trace", trace: rule.trace ?? defaultTraceRule(partition) };
+      } else {
+        body = rule.mode === "guided" && rule.spec ? { spec: rule.spec } : { expr: rule.expr };
+      }
+      const result = await api.previewAlertRule(tenant, partition, body);
       setPreview(result);
     } catch (error) {
       setPreviewError(error instanceof Error ? error.message : "preview failed");
     }
+  };
+
+  const toggleKind = (index: number, kind: "metric" | "log" | "trace") => {
+    if (!group) return;
+    const rule = group.rules[index];
+    if (kind === "log") {
+      updateRule(index, { ...rule, kind: "log", mode: "log", log: rule.log ?? defaultLogRule(partition) });
+      return;
+    }
+    if (kind === "trace") {
+      updateRule(index, { ...rule, kind: "trace", mode: "trace", trace: rule.trace ?? defaultTraceRule(partition) });
+      return;
+    }
+    updateRule(index, { ...rule, kind: "promql", mode: rule.mode === "promql" ? "promql" : "guided", log: null, trace: null });
   };
 
   return (
@@ -376,16 +420,30 @@ export default function AlertRulesTab({
                           <button
                             type="button"
                             onClick={() => void toggleMode(index, "guided")}
-                            className={`px-2 py-1 text-[11px] ${rule.mode !== "promql" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
+                            className={`px-2 py-1 text-[11px] ${ruleKind(rule) === "metric" && rule.mode !== "promql" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
                           >
                             <Sparkles size={11} className="inline" /> Guided
                           </button>
                           <button
                             type="button"
                             onClick={() => void toggleMode(index, "promql")}
-                            className={`px-2 py-1 text-[11px] ${rule.mode === "promql" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
+                            className={`px-2 py-1 text-[11px] ${ruleKind(rule) === "metric" && rule.mode === "promql" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
                           >
                             <Code2 size={11} className="inline" /> PromQL
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleKind(index, "log")}
+                            className={`px-2 py-1 text-[11px] ${ruleKind(rule) === "log" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
+                          >
+                            Logs
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleKind(index, "trace")}
+                            className={`px-2 py-1 text-[11px] ${ruleKind(rule) === "trace" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
+                          >
+                            Traces
                           </button>
                         </div>
                         <span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${
@@ -405,7 +463,15 @@ export default function AlertRulesTab({
                         </div>
                       </div>
                       <div className="p-3">
-                        {rule.mode === "promql" ? (
+                        {ruleKind(rule) !== "metric" ? (
+                          <LogTraceRuleBuilder
+                            tenant={tenant}
+                            partition={partition}
+                            rule={rule}
+                            onChange={(next) => updateRule(index, next)}
+                            onError={onError}
+                          />
+                        ) : rule.mode === "promql" ? (
                           <div className="space-y-2">
                             <textarea
                               value={rule.expr}
@@ -503,7 +569,11 @@ export default function AlertRulesTab({
                       {preview.expr && (
                         <code className="block overflow-x-auto rounded bg-slate-900 p-2 font-mono text-[10px] text-slate-300">{preview.expr}</code>
                       )}
-                      {preview.instances && (
+                      {preview.kind === "log" || preview.kind === "trace" ? (
+                        <div className="text-slate-400">
+                          {preview.wouldFire ? "Would fire now" : "Not firing right now"} · value {preview.value ?? "0"} ({preview.kind})
+                        </div>
+                      ) : preview.instances && (
                         <div className="text-slate-400">
                           {preview.wouldFire ? "Would fire now" : "Not firing right now"} · {preview.instances.length} series
                         </div>

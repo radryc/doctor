@@ -15,8 +15,10 @@ import (
 	"time"
 
 	"github.com/radryc/doctor/internal/access"
+	"github.com/radryc/doctor/internal/appobs"
 	"github.com/radryc/doctor/internal/auth"
 	"github.com/radryc/doctor/internal/config"
+	costpkg "github.com/radryc/doctor/internal/cost"
 	"github.com/radryc/doctor/internal/dashboards"
 	"github.com/radryc/doctor/internal/federation"
 	"github.com/radryc/doctor/internal/netguard"
@@ -24,6 +26,7 @@ import (
 	"github.com/radryc/doctor/internal/query"
 	"github.com/radryc/doctor/internal/quota"
 	"github.com/radryc/doctor/internal/ruler"
+	"github.com/radryc/doctor/internal/rum"
 	awsstore "github.com/radryc/doctor/internal/store/aws"
 	gcpstore "github.com/radryc/doctor/internal/store/gcp"
 	monofsstore "github.com/radryc/doctor/internal/store/monofs"
@@ -110,6 +113,11 @@ func main() {
 	svc.SetSentinelURL(cfg.SentinelURL)
 	svc.SetSentinelToken(cfg.SentinelServiceToken)
 	svc.SetSentinelIdentitySecret(cfg.SentinelIdentitySecret)
+	svc.SetOnCallURL(cfg.OnCallURL)
+	svc.SetOnCallToken(cfg.OnCallServiceToken)
+	if strings.TrimSpace(cfg.OnCallURL) != "" {
+		log.Printf("on-call UI enabled via %s", cfg.OnCallURL)
+	}
 	if strings.TrimSpace(cfg.SentinelURL) != "" {
 		log.Printf("sentinel UI enabled via %s", cfg.SentinelURL)
 		if strings.TrimSpace(cfg.SentinelServiceToken) == "" {
@@ -146,23 +154,31 @@ func main() {
 		}
 		dashStore := dashboards.NewStore(sharedFS, cfg.MonoFSFileToken, cfg.DashboardsStoreRoot)
 		svc.SetDashboardStore(dashStore)
+		svc.SetErrorStore(appobs.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/errors"))
+		svc.SetCostStore(costpkg.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/cost"))
+		svc.SetProfileStore(appobs.NewProfileStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/profiles"))
+		if cfg.RUMEnabled {
+			svc.SetRUM(rum.NewStore(sharedFS, cfg.MonoFSFileToken, cfg.RUMStoreRoot), rum.Policy{AllowedOrigins: cfg.RUMAllowedOrigins}, rum.NewLimiter(cfg.RUMRatePerMinute, time.Minute))
+		}
+		go svc.CostMetricsLoop(ctx)
 	}
 
 	// Repo-managed access policy: filter logs and traces per partition. The
 	// gate is nil (feature disabled) unless a policy URL or file is set.
 	policyGate := access.NewPolicyGate(access.PolicyOptions{
-		URL:      cfg.AccessPolicyURL,
-		File:     cfg.AccessPolicyFile,
-		Token:    cfg.AccessPolicyToken,
-		Interval: cfg.AccessPolicyInterval,
-		Enforce:  strings.EqualFold(strings.TrimSpace(cfg.AccessMode), "enforce"),
-		Logger:   log.Default(),
+		URL:            cfg.AccessPolicyURL,
+		File:           cfg.AccessPolicyFile,
+		Token:          cfg.AccessPolicyToken,
+		Interval:       cfg.AccessPolicyInterval,
+		Enforce:        strings.EqualFold(strings.TrimSpace(cfg.AccessMode), "enforce"),
+		MetricsEnforce: strings.EqualFold(strings.TrimSpace(cfg.MetricsACL), "enforce"),
+		Logger:         log.Default(),
 	})
 	if policyGate != nil {
 		go policyGate.Run(ctx)
 		svc.SetPolicyGate(policyGate)
-		log.Printf("access policy enabled (url=%q file=%q enforce=%v)",
-			cfg.AccessPolicyURL, cfg.AccessPolicyFile, policyGate.Enforced())
+		log.Printf("access policy enabled (url=%q file=%q enforce=%v metrics=%q)",
+			cfg.AccessPolicyURL, cfg.AccessPolicyFile, policyGate.Enforced(), cfg.MetricsACL)
 	}
 
 	federationTokens, tokenSource := buildFederationTokenResolver(cfg, sharedFS)
@@ -417,7 +433,7 @@ func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *
 		BreakGlassToken: cfg.BreakGlassToken,
 		Require:         cfg.AuthRequire,
 		RequireLogin:    cfg.OIDCRequireLogin,
-		ExemptPaths:     cfg.AuthExemptPaths,
+		ExemptPaths:     append(append([]string{}, cfg.AuthExemptPaths...), "/v1/rum/ingest", "/rum.js"),
 	}
 	verifier, err := auth.NewVerifier(authCfg)
 	if err != nil {
@@ -429,7 +445,7 @@ func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *
 		log.Printf("WARNING: authentication disabled; telemetry APIs (including /api/v1) are PUBLIC. " +
 			"Set DOCTOR_OIDC_ISSUER/AUDIENCE or DOCTOR_BREAK_GLASS_TOKEN to require authentication")
 	}
-	middleware := auth.NewMiddleware(verifier, cfg.AuthRequire, cfg.AuthExemptPaths, log.Default())
+	middleware := auth.NewMiddleware(verifier, cfg.AuthRequire, authCfg.ExemptPaths, log.Default())
 
 	webAuth, err := auth.NewWebAuthenticator(ctx, authCfg, verifier)
 	if err != nil {

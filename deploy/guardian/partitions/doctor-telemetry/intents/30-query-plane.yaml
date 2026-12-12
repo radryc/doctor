@@ -17,6 +17,7 @@ spec:
         image: doctor-query:latest
         env:
           DOCTOR_QUERY_HTTP_ADDR: :18080
+          DOCTOR_ONCALL_URL: http://doctor-oncall:18083
           DOCTOR_RULES_URL: http://doctor-rules:18081
           DOCTOR_SENTINEL_URL: http://doctor-sentinel:18082
           DOCTOR_DEFAULT_TENANT: default

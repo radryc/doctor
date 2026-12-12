@@ -78,7 +78,11 @@ type RuleGroup struct {
 // AlertRule is one Sentinel alert rule. Guided rules carry a structured Spec
 // that is compiled into Expr; PromQL rules carry Expr directly.
 type AlertRule struct {
-	Mode          string            `json:"mode,omitempty" yaml:"mode,omitempty"`
+	Mode string `json:"mode,omitempty" yaml:"mode,omitempty"`
+	// Kind selects the evaluator: promql (default), log, or trace.
+	Kind          string            `json:"kind,omitempty" yaml:"kind,omitempty"`
+	Log           *LogRuleSpec      `json:"log,omitempty" yaml:"log,omitempty"`
+	Trace         *TraceRuleSpec    `json:"trace,omitempty" yaml:"trace,omitempty"`
 	Alert         string            `json:"alert" yaml:"alert"`
 	Spec          *AlertSpec        `json:"spec,omitempty" yaml:"spec,omitempty"`
 	Expr          string            `json:"expr" yaml:"expr"`
@@ -100,8 +104,42 @@ func (r *AlertRule) ModeOrDefault() string {
 	return ModePromQL
 }
 
+// KindOrDefault returns the rule evaluator (promql for legacy rules).
+func (r *AlertRule) KindOrDefault() RuleKind {
+	switch strings.ToLower(strings.TrimSpace(r.Kind)) {
+	case string(KindLog):
+		return KindLog
+	case string(KindTrace):
+		return KindTrace
+	case "":
+		// Infer the kind from the populated spec so new log/trace rules do
+		// not silently become PromQL rules that can never match.
+		switch {
+		case r.Log != nil:
+			return KindLog
+		case r.Trace != nil:
+			return KindTrace
+		case r.Spec != nil:
+			return KindGuided
+		}
+	}
+	return KindPromQL
+}
+
 // Prepare validates the rule and compiles guided specs into Expr.
 func (r *AlertRule) Prepare() error {
+	switch r.KindOrDefault() {
+	case KindLog:
+		if r.Log == nil {
+			return fmt.Errorf("alerting: rule %q is log but has no log spec", r.Alert)
+		}
+		return r.Log.Validate()
+	case KindTrace:
+		if r.Trace == nil {
+			return fmt.Errorf("alerting: rule %q is trace but has no trace spec", r.Alert)
+		}
+		return r.Trace.Validate()
+	}
 	switch r.ModeOrDefault() {
 	case ModeGuided:
 		if r.Spec == nil {
@@ -379,6 +417,9 @@ func (s *Service) EvaluateRuleGroup(ctx context.Context, group RuleGroup) []Rule
 }
 
 func (s *Service) evaluateRule(ctx context.Context, group RuleGroup, rule AlertRule) RuleEvalResult {
+	if kind := rule.KindOrDefault(); kind == KindLog || kind == KindTrace {
+		return s.evaluateRecordRule(ctx, group, rule)
+	}
 	result := RuleEvalResult{Tenant: group.Tenant, Partition: group.Partition, Group: group.Name, Rule: rule.Alert}
 	if s.Querier == nil {
 		result.Error = "query backend is not configured"

@@ -67,7 +67,18 @@ import type {
   AlertSpec,
   RoutingOverviewResponse,
   AlertSummaryResponse,
+  LogRuleSpec,
+  TraceRuleSpec,
 } from "../types/alerts";
+import type {
+  OnCallResolution,
+  OnCallSchedule,
+  OnCallScheduleList,
+  OnCallOverride,
+  OnCallOverrideList,
+  OnCallEscalation,
+  OnCallEscalationList,
+} from "../types/oncall";
 
 // trackedFetch emits request start/end events so the shell can display a
 // consistent refresh indicator on every page.
@@ -231,6 +242,15 @@ export const api = {
 
   getMetricRange: (params: URLSearchParams) =>
     fetchJSON<MetricRangeResponse>(`/v1/metrics/range?${params}`),
+
+  getMetricsAccessPreview: () =>
+    fetchJSON<{
+      subject?: string;
+      enforced: boolean;
+      restricted: boolean;
+      unrestricted: boolean;
+      partitions?: string[];
+    }>("/v1/access/metrics/preview"),
 
   getMetricNames: (params?: URLSearchParams) => {
     const query = params?.toString();
@@ -549,6 +569,13 @@ export const api = {
       "POST"
     ),
 
+  getAlertRuleCost: (tenant: string) =>
+    fetchJSON<{
+      groups: { tenant: string; partition: string; group: string; interval: string; rules: number; evaluationsPerMonth: number; estimatedMonthlyUsd: number }[];
+      estimatedMonthlyUsd: number;
+      unitUsd: number;
+    }>(`/v1/alerts/rules/cost?tenant=${encodeURIComponent(tenant)}`),
+
   getAlertRuleGroups: (tenant: string, partition: string) =>
     fetchJSON<AlertRuleGroupsResponse>(
       `/v1/alerts/rules?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
@@ -557,7 +584,13 @@ export const api = {
   previewAlertRule: (
     tenant: string,
     partition: string,
-    body: { spec?: AlertSpec; expr?: string }
+    body: {
+      kind?: string;
+      spec?: AlertSpec;
+      expr?: string;
+      log?: LogRuleSpec;
+      trace?: TraceRuleSpec;
+    }
   ) =>
     fetchJSONBody<AlertPreviewResponse>(
       `/v1/alerts/rules/preview?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
@@ -617,6 +650,125 @@ export const api = {
     fetchJSON<unknown>(
       `/v1/alerts/rules/test?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}&group=${encodeURIComponent(group)}`,
       "POST"
+    ),
+
+  resolveOnCall: (tenant: string, partition: string) =>
+    fetchJSON<OnCallResolution>(
+      `/v1/oncall/resolve?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  getRUMSummary: () =>
+    fetchJSON<{
+      from: string;
+      to: string;
+      summary: {
+        pageViews: number;
+        errorCount: number;
+        errorRate: number;
+        vitals: Record<string, { count: number; p50: number; p75: number; p95: number }>;
+        topPages: { url: string; count: number }[];
+      };
+    }>("/v1/rum/summary"),
+
+  getBackupCatalog: () =>
+    fetchJSON<{
+      catalog: { component: string; rpo: number; rto: number; method: string; cadence: string }[];
+      restoreOrder: string[];
+    }>("/v1/backup/catalog"),
+
+  getErrors: (tenant: string, partition: string, status?: string) =>
+    fetchJSON<{ tenant: string; partition: string; issues: ErrorIssue[] }>(
+      `/v1/errors?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}${
+        status ? `&status=${encodeURIComponent(status)}` : ""
+      }`
+    ),
+
+  getError: (id: string, tenant: string, partition: string) =>
+    fetchJSON<ErrorIssue>(
+      `/v1/errors/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  updateErrorStatus: (
+    id: string,
+    tenant: string,
+    partition: string,
+    body: { status: "open" | "resolved" | "ignored"; assignee?: string; release?: string }
+  ) =>
+    fetchJSONBody<ErrorIssue>(
+      `/v1/errors/${encodeURIComponent(id)}/status?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "POST",
+      body
+    ),
+
+  getOnCallSchedules: (tenant: string, partition: string) =>
+    fetchJSON<OnCallScheduleList>(
+      `/v1/oncall/schedules?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  putOnCallSchedule: (tenant: string, partition: string, schedule: OnCallSchedule) =>
+    fetchJSONBody<OnCallSchedule>(
+      `/v1/oncall/schedules/${encodeURIComponent(schedule.id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "PUT",
+      schedule
+    ),
+
+  importOnCallSchedules: (
+    tenant: string,
+    partition: string,
+    body: { provider: string; baseUrl?: string; token?: string; dryRun?: boolean }
+  ) =>
+    fetchJSONBody<{
+      provider: string;
+      dryRun: boolean;
+      imported: { id: string; name: string; created: boolean }[];
+      skipped?: string[];
+      schedules: OnCallSchedule[];
+    }>(
+      `/v1/oncall/import?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "POST",
+      body
+    ),
+
+  deleteOnCallSchedule: (tenant: string, partition: string, id: string) =>
+    fetchJSON<{ ok: boolean; id: string }>(
+      `/v1/oncall/schedules/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "DELETE"
+    ),
+
+  getOnCallOverrides: (tenant: string, partition: string) =>
+    fetchJSON<OnCallOverrideList>(
+      `/v1/oncall/overrides?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  createOnCallOverride: (tenant: string, partition: string, override: OnCallOverride) =>
+    fetchJSONBody<OnCallOverride>(
+      `/v1/oncall/overrides?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "POST",
+      override
+    ),
+
+  deleteOnCallOverride: (tenant: string, partition: string, id: string) =>
+    fetchJSON<{ ok: boolean; id: string }>(
+      `/v1/oncall/overrides/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "DELETE"
+    ),
+
+  getOnCallEscalations: (tenant: string, partition: string) =>
+    fetchJSON<OnCallEscalationList>(
+      `/v1/oncall/escalations?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  putOnCallEscalation: (tenant: string, partition: string, escalation: OnCallEscalation) =>
+    fetchJSONBody<OnCallEscalation>(
+      `/v1/oncall/escalations/${encodeURIComponent(escalation.id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "PUT",
+      escalation
+    ),
+
+  deleteOnCallEscalation: (tenant: string, partition: string, id: string) =>
+    fetchJSON<{ ok: boolean; id: string }>(
+      `/v1/oncall/escalations/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "DELETE"
     ),
 
   getReceivers: (params: URLSearchParams) =>
@@ -815,4 +967,22 @@ export const api = {
 
   exportDashboards: (params: URLSearchParams) =>
     `/v1/dashboards/export?${params}`,
-};
+};export interface ErrorIssue {
+  id: string;
+  tenant: string;
+  partition?: string;
+  service?: string;
+  type: string;
+  fingerprint: string;
+  firstSeen: string;
+  lastSeen: string;
+  count: number;
+  status: "open" | "resolved" | "ignored";
+  owner?: string;
+  assignee?: string;
+  release?: string;
+  regression?: boolean;
+  resolvedAt?: string;
+}
+
+

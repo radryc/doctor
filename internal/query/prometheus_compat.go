@@ -1374,12 +1374,25 @@ func requestPrometheusContext(r *http.Request) (context.Context, context.CancelF
 	return ctx, cancel, nil
 }
 
+// recordMetricsACLDenial records the redacted query template and hash on the
+// request's audit telemetry so a denied metrics query is audited with a query
+// hash rather than the raw text.
+func recordMetricsACLDenial(r *http.Request, endpoint, query string) {
+	recordQueryAuditTelemetry(r, func(tel *queryAuditTelemetry) {
+		template := normalizePromQLTemplate(query)
+		tel.QueryTemplate = template
+		tel.Endpoint = endpoint
+		tel.TemplateHash = computeTemplateHash(endpoint, template, 0, 0)
+	})
+}
+
 func (s *Service) handlePrometheusQuery(w http.ResponseWriter, r *http.Request) {
 	queryString := requestParam(r, "query")
 	if queryString == "" {
 		writePrometheusError(w, http.StatusBadRequest, "bad_data", "query is required")
 		return
 	}
+	originalQuery := queryString
 
 	ctx, cancel, timeoutErr := requestPrometheusContext(r)
 	if timeoutErr != nil {
@@ -1395,12 +1408,25 @@ func (s *Service) handlePrometheusQuery(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Metrics ACL: scope every selector to the caller's partitions before the
+	// query is executed or cached. The matcher is applied at the selector, so
+	// aggregations cannot leak other partitions.
+	if s.policyGate != nil {
+		scoped, scopeErr := s.policyGate.ScopeMetricsQuery(identityFromContext(r.Context()), originalQuery)
+		if scopeErr != nil {
+			recordMetricsACLDenial(r, "/api/v1/query", originalQuery)
+			writePrometheusError(w, http.StatusForbidden, "forbidden", scopeErr.Error())
+			return
+		}
+		queryString = scoped
+	}
+
 	if s.proxyRouter != nil {
 		s.handlePrometheusQueryViaRouter(w, r, queryString, evaluationTime)
 		return
 	}
 
-	forwarded, mode := awsQueryMode(queryString)
+	forwarded, mode := awsQueryMode(originalQuery)
 	tenant := s.tenantFromRequest(r)
 	partition := partitionFromRequest(r)
 
@@ -1430,7 +1456,7 @@ func (s *Service) handlePrometheusQuery(w http.ResponseWriter, r *http.Request) 
 		// name a CloudWatch metric surfaced by metric-name discovery. Forward it
 		// verbatim so browsing AWS metrics in Grafana works without an explicit
 		// `source="aws"` matcher.
-		awsQuery = queryString
+		awsQuery = originalQuery
 		queryAWS = true
 	}
 
@@ -1457,6 +1483,7 @@ func (s *Service) handlePrometheusQueryRange(w http.ResponseWriter, r *http.Requ
 		writePrometheusError(w, http.StatusBadRequest, "bad_data", "query is required")
 		return
 	}
+	originalQuery := queryString
 
 	ctx, cancel, timeoutErr := requestPrometheusContext(r)
 	if timeoutErr != nil {
@@ -1495,12 +1522,24 @@ func (s *Service) handlePrometheusQueryRange(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	// Metrics ACL: scope every selector before execution or caching (see
+	// handlePrometheusQuery).
+	if s.policyGate != nil {
+		scoped, scopeErr := s.policyGate.ScopeMetricsQuery(identityFromContext(r.Context()), originalQuery)
+		if scopeErr != nil {
+			recordMetricsACLDenial(r, "/api/v1/query_range", originalQuery)
+			writePrometheusError(w, http.StatusForbidden, "forbidden", scopeErr.Error())
+			return
+		}
+		queryString = scoped
+	}
+
 	if s.proxyRouter != nil {
 		s.handlePrometheusQueryRangeViaRouter(w, r, queryString, start, end, step)
 		return
 	}
 
-	forwarded, mode := awsQueryMode(queryString)
+	forwarded, mode := awsQueryMode(originalQuery)
 	tenant := s.tenantFromRequest(r)
 	partition := partitionFromRequest(r)
 
@@ -1528,7 +1567,7 @@ func (s *Service) handlePrometheusQueryRange(w http.ResponseWriter, r *http.Requ
 	if !queryAWS && mode == awsQueryNone && s.awsReady() && prometheusResultEmpty(localData) {
 		// See handlePrometheusQuery: fall back to CloudWatch when a selector
 		// resolves no local series so discovered AWS metrics remain queryable.
-		awsQuery = queryString
+		awsQuery = originalQuery
 		queryAWS = true
 	}
 
@@ -1617,6 +1656,12 @@ func (s *Service) handlePrometheusLabelValues(w http.ResponseWriter, r *http.Req
 	if !strings.HasSuffix(r.URL.Path, "/values") {
 		http.NotFound(w, r)
 		return
+	}
+	if s.policyGate != nil {
+		if scopeErr := s.scopeMetricsRequestMatchers(r); scopeErr != nil {
+			writePrometheusError(w, http.StatusForbidden, "forbidden", scopeErr.Error())
+			return
+		}
 	}
 	if s.proxyRouter != nil {
 		s.handlePrometheusLabelValuesViaRouter(w, r)
@@ -1906,7 +1951,47 @@ func filterMetricCatalog(names []string, search string) []string {
 	return out
 }
 
+// scopeMetricsRequestMatchers rewrites every match[] selector on the request to
+// the caller's allowed metrics partitions. When enforcement is on and no
+// selector is present, it injects a default partition selector so discovery
+// cannot enumerate other partitions.
+func (s *Service) scopeMetricsRequestMatchers(r *http.Request) error {
+	if s.policyGate == nil {
+		return nil
+	}
+	q := r.URL.Query()
+	matches := q["match[]"]
+	if len(matches) == 0 {
+		selector, restricted, err := s.policyGate.MetricsSelectorScope(identityFromContext(r.Context()))
+		if err != nil {
+			return err
+		}
+		if !restricted {
+			return nil
+		}
+		q.Set("match[]", selector)
+		r.URL.RawQuery = q.Encode()
+		return nil
+	}
+	for i, raw := range matches {
+		scoped, err := s.policyGate.ScopeMetricsSelector(identityFromContext(r.Context()), raw)
+		if err != nil {
+			return err
+		}
+		matches[i] = scoped
+	}
+	q["match[]"] = matches
+	r.URL.RawQuery = q.Encode()
+	return nil
+}
+
 func (s *Service) handlePrometheusSeries(w http.ResponseWriter, r *http.Request) {
+	if s.policyGate != nil {
+		if scopeErr := s.scopeMetricsRequestMatchers(r); scopeErr != nil {
+			writePrometheusError(w, http.StatusForbidden, "forbidden", scopeErr.Error())
+			return
+		}
+	}
 	matchValues := requestParams(r, "match[]")
 	if len(matchValues) == 0 {
 		writePrometheusError(w, http.StatusBadRequest, "bad_data", "at least one match[] selector is required")

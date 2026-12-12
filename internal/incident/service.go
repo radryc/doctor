@@ -67,7 +67,13 @@ type Service struct {
 	// AsyncAnalysis runs the agent call in the background. Tests set it false
 	// and call AnalyzeNow directly.
 	AsyncAnalysis bool
+	// Lifecycle is an optional hook invoked after an incident is opened or
+	// resolved (used to mirror drafts onto the status page).
+	Lifecycle LifecycleHook
 }
+
+// LifecycleHook observes incident lifecycle events.
+type LifecycleHook func(ctx context.Context, incident Incident, event string)
 
 func (s *Service) now() time.Time {
 	if s != nil && s.Now != nil {
@@ -598,6 +604,10 @@ func (s *Service) openIncident(ctx context.Context, set AlertSet, policy Policy,
 			return
 		}
 		s.logf("incident: open %s: %v", id, err)
+		return
+	}
+	if s.Lifecycle != nil {
+		s.Lifecycle(ctx, incident, "opened")
 	}
 }
 
@@ -800,6 +810,9 @@ func (s *Service) resolveIncident(ctx context.Context, inc *Incident, actor, res
 		s.logf("incident: clear active index %s: %v", inc.ID, err)
 	}
 	s.createPostmortem(ctx, *inc, set, policy)
+	if s.Lifecycle != nil {
+		s.Lifecycle(ctx, *inc, "resolved")
+	}
 	return inc, nil
 }
 

@@ -239,7 +239,29 @@ export type SignalType =
   | "saturation"
   | "availability";
 
-export type RuleMode = "guided" | "promql";
+export type RuleMode = "guided" | "promql" | "log" | "trace";
+export type RuleKind = "promql" | "log" | "trace";
+export type RecordConditionType = "count" | "rate" | "absent";
+
+export interface RecordCondition {
+  type: RecordConditionType | string;
+  operator?: string;
+  threshold?: number;
+}
+
+export interface LogRuleSpec {
+  selector: string;
+  window?: string;
+  condition: RecordCondition;
+  labelAllowlist?: string[];
+}
+
+export interface TraceRuleSpec {
+  query: string;
+  window?: string;
+  condition: RecordCondition;
+  labelAllowlist?: string[];
+}
 
 export interface SignalQuery {
   metric: string;
@@ -272,6 +294,7 @@ export interface AlertSpec {
 
 export interface AlertRuleSummary {
   alert: string;
+  kind?: RuleKind | string;
   mode?: RuleMode | string;
   signal?: string;
   severity?: string;
@@ -294,6 +317,9 @@ export interface AlertRuleGroupsResponse {
 
 export interface AlertRule {
   mode?: RuleMode | string;
+  kind?: RuleKind | string;
+  log?: LogRuleSpec | null;
+  trace?: TraceRuleSpec | null;
   alert: string;
   spec?: AlertSpec | null;
   expr: string;
@@ -323,7 +349,9 @@ export interface AlertPreviewInstance {
 }
 
 export interface AlertPreviewResponse {
+  kind?: string;
   expr: string;
+  value?: string;
   data?: unknown;
   partial?: boolean;
   instances?: AlertPreviewInstance[];

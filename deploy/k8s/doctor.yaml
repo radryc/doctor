@@ -340,3 +340,66 @@ spec:
         - { protocol: TCP, port: 18080 }
         - { protocol: TCP, port: 18081 }
         - { protocol: TCP, port: 18082 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: doctor-oncall
+  namespace: doctor
+  labels: { app: doctor-oncall }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: doctor-oncall }
+  template:
+    metadata:
+      labels: { app: doctor-oncall }
+    spec:
+      containers:
+        - name: oncall
+          image: doctor-oncall:v0.1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DOCTOR_ONCALL_ENABLED
+              value: "true"
+            - name: DOCTOR_ONCALL_PROVIDER
+              value: schedule
+            - name: DOCTOR_ONCALL_HTTP_ADDR
+              value: 0.0.0.0:18083
+            - name: DOCTOR_ONCALL_STORE_ROOT
+              value: /doctor/v1/oncall
+            - name: DOCTOR_MONOFS_LOGENGINE_ADDR
+              value: monofs-router.monofs.svc.cluster.local:9090
+            - name: DOCTOR_MONOFS_TOKEN
+              valueFrom:
+                secretKeyRef: { name: strata-secrets, key: MONOFS_TOKEN }
+            - name: DOCTOR_MONOFS_CLIENT_ID
+              value: doctor-oncall
+          ports:
+            - { name: http, containerPort: 18083 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: doctor-oncall
+  namespace: doctor
+spec:
+  selector: { app: doctor-oncall }
+  ports:
+    - { name: http, port: 18083, targetPort: http }

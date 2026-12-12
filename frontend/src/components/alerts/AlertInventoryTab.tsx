@@ -26,6 +26,8 @@ interface AlertInventoryTabProps {
 const ENGINE_LABELS: Record<string, string> = {
   promql: "PromQL rule",
   guided: "Guided rule",
+  log: "Log rule",
+  trace: "Trace rule",
   guardian: "Guardian built-in",
   aws: "AWS source",
   gcp: "GCP source",
@@ -42,6 +44,10 @@ function engineClass(engine: string): string {
       return "border-violet-500/40 bg-violet-500/10 text-violet-300";
     case "guided":
       return "border-sky-500/40 bg-sky-500/10 text-sky-300";
+    case "log":
+      return "border-teal-500/40 bg-teal-500/10 text-teal-300";
+    case "trace":
+      return "border-indigo-500/40 bg-indigo-500/10 text-indigo-300";
     case "guardian":
       return "border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
     case "aws":
@@ -203,6 +209,8 @@ export default function AlertInventoryTab({
             <option value="all">All kinds</option>
             <option value="promql">PromQL rules</option>
             <option value="guided">Guided rules</option>
+            <option value="log">Log rules</option>
+            <option value="trace">Trace rules</option>
             <option value="guardian">Guardian built-ins</option>
             <option value="aws">AWS source</option>
             <option value="gcp">GCP source</option>

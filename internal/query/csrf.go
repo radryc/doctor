@@ -11,6 +11,12 @@ import (
 // Bearer-authenticated API clients remain supported.
 func withMutationOriginCheck(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// RUM intake is a cross-origin browser POST; the handler enforces the
+		// configured origin allowlist itself.
+		if r.URL.Path == "/v1/rum/ingest" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 			next.ServeHTTP(w, r)

@@ -50,6 +50,10 @@ type Service struct {
 	metricBuffer   *MetricBuffer
 	privacy        *privacy.Engine
 	quota          *quota.Engine
+	// allowUnscopedMetrics keeps the historical behavior of accepting metric
+	// records without a canonical guardian_partition. Defaults to true; set
+	// DOCTOR_ALLOW_UNSCOPED_METRICS=false to reject them.
+	allowUnscopedMetrics bool
 }
 
 func NewService(tenantHeader, defaultTenant string, writer Flusher, privacyEngine *privacy.Engine) *Service {
@@ -67,14 +71,15 @@ func NewServiceWithPipeline(tenantHeader, defaultTenant string, writer Flusher, 
 func NewServiceWithBuffers(tenantHeader, defaultTenant string, writer Flusher, pipeline *Pipeline, traceBuffer *TraceBuffer, logBuffer *LogBuffer, metricBuffer *MetricBuffer, privacyEngine *privacy.Engine) *Service {
 	primeAcceptedIngestMetrics()
 	return &Service{
-		tenantHeader:  tenantHeader,
-		defaultTenant: defaultTenant,
-		writer:        writer,
-		pipeline:      pipeline,
-		traceBuffer:   traceBuffer,
-		logBuffer:     logBuffer,
-		metricBuffer:  metricBuffer,
-		privacy:       privacyEngine,
+		tenantHeader:         tenantHeader,
+		defaultTenant:        defaultTenant,
+		writer:               writer,
+		pipeline:             pipeline,
+		traceBuffer:          traceBuffer,
+		logBuffer:            logBuffer,
+		metricBuffer:         metricBuffer,
+		privacy:              privacyEngine,
+		allowUnscopedMetrics: true,
 	}
 }
 
@@ -95,6 +100,16 @@ func (s *Service) SetAllowedTenants(tenants []string) {
 			s.allowedTenants[trimmed] = struct{}{}
 		}
 	}
+}
+
+// SetAllowUnscopedMetrics controls whether metric records without a canonical
+// guardian_partition are accepted. It defaults to true (historical behavior);
+// set DOCTOR_ALLOW_UNSCOPED_METRICS=false to reject them.
+func (s *Service) SetAllowUnscopedMetrics(allow bool) {
+	if s == nil {
+		return
+	}
+	s.allowUnscopedMetrics = allow
 }
 
 func (s *Service) tenantAllowed(tenant string) bool {
@@ -220,6 +235,13 @@ func (s *Service) ingestMetrics(ctx context.Context, tenant string, req *colmetr
 		return ErrTenantDenied
 	}
 	records := otlp.FlattenMetrics(req, tenant, s.privacy)
+	if !s.allowUnscopedMetrics {
+		kept, rejected := filterUnscopedMetrics(records)
+		if rejected > 0 {
+			recordUnscopedMetricsRejected(ctx, rejected)
+		}
+		records = kept
+	}
 	if err := s.checkIngestQuota(ctx, tenant, "metrics", metricPartitionCounts(records), records); err != nil {
 		return err
 	}

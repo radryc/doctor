@@ -254,3 +254,46 @@ func TestAlertsAPIShowsSilencedStatus(t *testing.T) {
 		t.Fatalf("silence ids = %#v", response.Alerts[0].SilenceIDs)
 	}
 }
+
+func TestHandleRuleCost(t *testing.T) {
+	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")
+	file := &RuleFile{Version: 1, Groups: []RuleGroup{{
+		Name: "api", Tenant: "default", Partition: "payments", Interval: Duration(time.Minute),
+		Rules: []AlertRule{
+			{Alert: "A", Expr: "up == 0"},
+			{Alert: "B", Expr: "up == 1"},
+		},
+	}}}
+	if err := store.PutRuleGroup(context.Background(), "default", "payments", "api", file); err != nil {
+		t.Fatal(err)
+	}
+	api := &API{Store: store, AllowAll: true}
+	rec := httptest.NewRecorder()
+	api.handleRuleCost(rec, httptest.NewRequest(http.MethodGet, "/v1/alerts/rules/cost?tenant=default", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Groups []struct {
+			Group               string  `json:"group"`
+			Rules               int     `json:"rules"`
+			EvaluationsPerMonth float64 `json:"evaluationsPerMonth"`
+			EstimatedMonthlyUSD float64 `json:"estimatedMonthlyUsd"`
+		} `json:"groups"`
+		Total float64 `json:"estimatedMonthlyUsd"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Groups) != 1 || out.Groups[0].Rules != 2 {
+		t.Fatalf("out = %+v", out)
+	}
+	// Two rules evaluated every minute for 30 days.
+	wantEvals := 2 * 30 * 24 * 60.0
+	if out.Groups[0].EvaluationsPerMonth != wantEvals {
+		t.Fatalf("evals = %v, want %v", out.Groups[0].EvaluationsPerMonth, wantEvals)
+	}
+	if out.Total <= 0 || out.Groups[0].EstimatedMonthlyUSD != out.Total {
+		t.Fatalf("cost = %+v total=%v", out.Groups, out.Total)
+	}
+}

@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../api/client";
+import { useConfig } from "../context/ConfigContext";
 import type {
   Quota,
   QuotaDashboardResponse,
@@ -231,10 +232,16 @@ function SubjectQuotas({ data }: { data: QuotaDashboardResponse }) {
 }
 
 export default function QuotaPage() {
+  const { config } = useConfig();
   const [data, setData] = useState<QuotaDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("");
+  const [ruleCost, setRuleCost] = useState<{
+    groups: { partition: string; group: string; interval: string; rules: number; evaluationsPerMonth: number; estimatedMonthlyUsd: number }[];
+    estimatedMonthlyUsd: number;
+    unitUsd: number;
+  } | null>(null);
   const [openSections, setOpenSections] = useState<Record<"subject" | "partitions", boolean>>(() => {
     if (typeof window === "undefined") return { subject: true, partitions: true };
     try {
@@ -265,12 +272,17 @@ export default function QuotaPage() {
   const load = useCallback(() => {
     setLoading(true);
     setError("");
+    const tenant = config.default_tenant || "default";
     api
       .getQuota()
       .then(setData)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load quotas"))
       .finally(() => setLoading(false));
-  }, []);
+    api
+      .getAlertRuleCost(tenant)
+      .then(setRuleCost)
+      .catch(() => setRuleCost(null));
+  }, [config.default_tenant]);
 
   useEffect(() => {
     void load();
@@ -512,6 +524,46 @@ export default function QuotaPage() {
             </div>
           )}
         </>
+      )}
+
+      {ruleCost && ruleCost.groups.length > 0 && (
+        <div className="quota-section">
+          <div className="panel-header">
+            <div className="panel-header__left">
+              <h3>Alert rule evaluation cost</h3>
+              <p>
+                Estimated ${ruleCost.estimatedMonthlyUsd.toFixed(2)}/month at $
+                {ruleCost.unitUsd.toFixed(6)} per evaluation.
+              </p>
+            </div>
+          </div>
+          <div className="quota-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Partition</th>
+                  <th>Group</th>
+                  <th>Interval</th>
+                  <th>Rules</th>
+                  <th>Evals / month</th>
+                  <th>Est. USD / month</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ruleCost.groups.slice(0, 12).map((group) => (
+                  <tr key={`${group.partition}/${group.group}`}>
+                    <td className="quota-mono">{group.partition || "—"}</td>
+                    <td>{group.group}</td>
+                    <td className="quota-mono">{group.interval}</td>
+                    <td>{group.rules}</td>
+                    <td>{Math.round(group.evaluationsPerMonth).toLocaleString()}</td>
+                    <td>${group.estimatedMonthlyUsd.toFixed(4)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );

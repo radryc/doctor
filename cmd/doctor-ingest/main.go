@@ -227,6 +227,7 @@ func main() {
 
 	service := ingest.NewServiceWithBuffers(cfg.TenantHeader, cfg.DefaultTenant, writer, pipeline, traceBuffer, logBuffer, metricBuffer, privacyEngine)
 	service.SetAllowedTenants(cfg.AllowedTenants)
+	service.SetAllowUnscopedMetrics(cfg.AllowUnscopedMetrics)
 	if cfg.Quota.Enabled {
 		provider := quota.NewProvider(quota.ProviderOptions{
 			PolicyURL:   cfg.Quota.PolicyURL,

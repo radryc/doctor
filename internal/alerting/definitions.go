@@ -128,7 +128,17 @@ func (a *API) listAlertDefinitions(ctx context.Context, tenant, partition string
 		}
 		for _, group := range ref.File.Groups {
 			for _, rule := range group.Rules {
+				kind := string(rule.KindOrDefault())
 				mode := rule.ModeOrDefault()
+				if kind != string(KindPromQL) {
+					mode = kind
+				}
+				expr := rule.Expr
+				if rule.Log != nil {
+					expr = rule.Log.Selector
+				} else if rule.Trace != nil {
+					expr = rule.Trace.Query
+				}
 				severity := rule.Labels["severity"]
 				if severity == "" {
 					severity = "warning"
@@ -139,7 +149,7 @@ func (a *API) listAlertDefinitions(ctx context.Context, tenant, partition string
 					Source:      "sentinel",
 					Group:       group.Name,
 					Mode:        mode,
-					Expr:        rule.Expr,
+					Expr:        expr,
 					For:         formatDuration(time.Duration(rule.For)),
 					Severity:    severity,
 					Summary:     rule.Annotations["summary"],

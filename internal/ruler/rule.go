@@ -142,6 +142,30 @@ func (f *File) Validate() error {
 	return nil
 }
 
+// partitionLabel is the canonical metric partition label.
+const partitionLabel = "guardian_partition"
+
+// ValidatePartitionPreservation rejects recording rules that can drop the
+// canonical guardian_partition label. A rule preserves it when it sets the label
+// statically or its expression references it.
+func (f *File) ValidatePartitionPreservation() error {
+	for i := range f.Groups {
+		group := &f.Groups[i]
+		for j := range group.Rules {
+			rule := &group.Rules[j]
+			if strings.TrimSpace(rule.Labels[partitionLabel]) != "" {
+				continue
+			}
+			if strings.Contains(rule.Expr, partitionLabel) {
+				continue
+			}
+			return fmt.Errorf("ruler: group %q rule %q does not preserve %s; set labels.%s or reference it in expr",
+				group.Name, rule.Record, partitionLabel, partitionLabel)
+		}
+	}
+	return nil
+}
+
 // IntervalOrDefault returns the group interval, defaulting to one minute.
 func (g Group) IntervalOrDefault() time.Duration {
 	if g.Interval > 0 {

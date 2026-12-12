@@ -1,0 +1,34 @@
+apiVersion: guardian/v1alpha1
+kind: Intent
+metadata:
+  name: oncall-plane
+spec:
+  intentType: standard
+  joins:
+    - query-plane
+  targetPusher: docker-main
+  target:
+    cluster: docker-main
+  locked: false
+  assets:
+    - type: Compute
+      name: doctor-oncall
+      properties:
+        image: doctor-oncall:latest
+        env:
+          DOCTOR_ONCALL_ENABLED: "true"
+          DOCTOR_ONCALL_PROVIDER: schedule
+          DOCTOR_ONCALL_HTTP_ADDR: :18083
+          DOCTOR_ONCALL_STORE_ROOT: /doctor/v1/oncall
+          DOCTOR_ONCALL_DEFAULT_TENANT: default
+          DOCTOR_ONCALL_GUARDIAN_URL: http://host.docker.internal:8090
+          DOCTOR_ONCALL_GUARDIAN_TOKEN: dev-guardian-token
+          DOCTOR_MONOFS_LOGENGINE_ADDR: host.docker.internal:9090
+          # Dev-only token; override in production with a Guardian-issued token
+          # that may read/write /doctor/**.
+          DOCTOR_MONOFS_TOKEN: dev-guardian-token
+          DOCTOR_MONOFS_CLIENT_ID: doctor-oncall
+        ports:
+          - name: http
+            containerPort: 18083
+            protocol: TCP
