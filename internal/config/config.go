@@ -651,6 +651,10 @@ type StatusConfig struct {
 	// Subscriber delivery.
 	WebhookSecret       string
 	WebhookAllowPrivate bool
+	SMTPAddr            string
+	SMTPUsername        string
+	SMTPPassword        string
+	SMTPFrom            string
 }
 
 // LoadStatus loads the doctor-status configuration from the environment.
@@ -670,6 +674,10 @@ func LoadStatus(service string) StatusConfig {
 		Public:              envBool("DOCTOR_STATUS_PUBLIC", false),
 		WebhookSecret:       envString("DOCTOR_STATUS_WEBHOOK_SECRET", ""),
 		WebhookAllowPrivate: envBool("DOCTOR_STATUS_WEBHOOK_ALLOW_PRIVATE", false),
+		SMTPAddr:            envString("DOCTOR_STATUS_SMTP_ADDR", ""),
+		SMTPUsername:        envString("DOCTOR_STATUS_SMTP_USERNAME", ""),
+		SMTPPassword:        envString("DOCTOR_STATUS_SMTP_PASSWORD", ""),
+		SMTPFrom:            envString("DOCTOR_STATUS_SMTP_FROM", ""),
 	}
 }
 

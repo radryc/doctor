@@ -85,11 +85,18 @@ func main() {
 
 	store := status.NewStore(files, cfg.MonoFSToken, cfg.StoreRoot)
 	policy := netguard.Policy{AllowPrivate: cfg.WebhookAllowPrivate, AllowLoopback: cfg.WebhookAllowPrivate}
-	srv := &server{cfg: cfg, store: store, notifier: &status.Notifier{
+	notifier := &status.Notifier{
 		Client: &http.Client{Timeout: 10 * time.Second},
 		Policy: policy,
 		Secret: cfg.WebhookSecret,
-	}}
+	}
+	if strings.TrimSpace(cfg.SMTPAddr) != "" && strings.TrimSpace(cfg.SMTPFrom) != "" {
+		notifier.Email = &status.SMTPSender{
+			Addr: cfg.SMTPAddr, Username: cfg.SMTPUsername,
+			Password: cfg.SMTPPassword, From: cfg.SMTPFrom,
+		}
+	}
+	srv := &server{cfg: cfg, store: store, notifier: notifier}
 
 	httpServer := &http.Server{
 		Addr:              cfg.HTTPAddr,
