@@ -418,6 +418,18 @@ export default function MetricsPage() {
   const [metricPartial, setMetricPartial] = useState("");
   const [metricLoading, setMetricLoading] = useState(true);
   const [metricError, setMetricError] = useState("");
+  const [metricsPreview, setMetricsPreview] = useState<{
+    enforced: boolean;
+    restricted: boolean;
+    unrestricted: boolean;
+    partitions?: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    api.getMetricsAccessPreview()
+      .then(setMetricsPreview)
+      .catch(() => setMetricsPreview(null));
+  }, [tenant]);
   const [metricFilter, setMetricFilter] = useState("");
   const [metricSearch, setMetricSearch] = useState("");
   const [metricSource, setMetricSource] = useState<MetricSource>(() =>
@@ -926,6 +938,22 @@ export default function MetricsPage() {
       </div>
 
       <div className="flex flex-1 min-h-0 flex-col gap-5 overflow-y-auto p-5">
+        {metricsPreview?.enforced && metricsPreview.restricted && (metricsPreview.partitions?.length ?? 0) === 0 && (
+          <div className="flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            <AlertTriangle size={16} className="shrink-0" />
+            <span>Metrics are not available for your identity. Ask an administrator for a <code>metrics</code> grant on a partition.</span>
+          </div>
+        )}
+        {metricsPreview?.enforced && (metricsPreview.partitions?.length ?? 0) > 0 && (
+          <div className="rounded-xl border border-dark-600 bg-dark-800 px-4 py-2 text-xs text-gray-400">
+            Metrics are scoped to: <span className="font-mono text-gray-200">{(metricsPreview.partitions ?? []).join(", ")}</span>
+          </div>
+        )}
+        {metricsPreview && !metricsPreview.enforced && (
+          <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 px-4 py-2 text-xs text-sky-200">
+            Metrics ACL is in observe mode. Queries are not filtered yet.
+          </div>
+        )}
         {metricError && (
           <div className="flex items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
             <AlertTriangle size={16} className="shrink-0" />

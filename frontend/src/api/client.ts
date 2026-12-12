@@ -243,6 +243,15 @@ export const api = {
   getMetricRange: (params: URLSearchParams) =>
     fetchJSON<MetricRangeResponse>(`/v1/metrics/range?${params}`),
 
+  getMetricsAccessPreview: () =>
+    fetchJSON<{
+      subject?: string;
+      enforced: boolean;
+      restricted: boolean;
+      unrestricted: boolean;
+      partitions?: string[];
+    }>("/v1/access/metrics/preview"),
+
   getMetricNames: (params?: URLSearchParams) => {
     const query = params?.toString();
     return fetchJSON<PrometheusLabelValuesResponse>(
