@@ -206,6 +206,10 @@ type QueryConfig struct {
 	InternalIdentitySecret string
 	AWSEnabled             bool
 	AWSBackendURL          string
+	RUMEnabled             bool
+	RUMAllowedOrigins      []string
+	RUMRatePerMinute       int
+	RUMStoreRoot           string
 	AWSBackendToken        string
 	GCPEnabled             bool
 	GCPBackendURL          string
@@ -810,6 +814,10 @@ func LoadQuery(service string) QueryConfig {
 		RulesAPIToken:          envString("DOCTOR_RULES_API_TOKEN", ""),
 		InternalIdentitySecret: envString("DOCTOR_INTERNAL_IDENTITY_SECRET", ""),
 		AWSEnabled:             envBool("DOCTOR_AWS_ENABLED", true),
+		RUMEnabled:             envBool("DOCTOR_RUM_ENABLED", false),
+		RUMAllowedOrigins:      envCSV("DOCTOR_RUM_ALLOWED_ORIGINS", nil),
+		RUMRatePerMinute:       int(envInt64("DOCTOR_RUM_RATE_PER_MINUTE", 600)),
+		RUMStoreRoot:           envString("DOCTOR_RUM_STORE_ROOT", "doctor/v1/rum"),
 		AWSBackendURL:          envString("DOCTOR_AWS_BACKEND_URL", ""),
 		AWSBackendToken:        envString("DOCTOR_AWS_BACKEND_TOKEN", ""),
 		GCPEnabled:             envBool("DOCTOR_GCP_ENABLED", true),

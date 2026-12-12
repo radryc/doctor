@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import {
   Command, ListChecks, FileText, BarChart3, GitBranch,
-  LayoutDashboard, Search, Layers, Activity, Cpu, Cloud, Bell, Database, Gauge, AlertTriangle, Target, Zap, CalendarClock, Bug, DatabaseBackup,
+  LayoutDashboard, Search, Layers, Activity, Cpu, Cloud, Bell, Database, Gauge, AlertTriangle, Target, Zap, CalendarClock, Bug, DatabaseBackup, MonitorSmartphone,
 } from "lucide-react";
 import { useConfig } from "../../context/ConfigContext";
 
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/incidents", label: "Incidents", icon: AlertTriangle, end: false },
   { to: "/errors", label: "Errors", icon: Bug, end: false },
   { to: "/backups", label: "Backups", icon: DatabaseBackup, end: false },
+  { to: "/rum", label: "RUM", icon: MonitorSmartphone, end: false },
   { to: "/dashboards", label: "Dashboards", icon: Layers, end: false },
   { to: "/services", label: "APM Services", icon: Activity, end: false },
   { to: "/federation", label: "Federation", icon: Cloud, end: false },

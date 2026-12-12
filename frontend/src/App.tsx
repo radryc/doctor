@@ -18,6 +18,7 @@ import AlertsPage from "./pages/AlertsPage";
 import OnCallPage from "./pages/OnCallPage";
 import ErrorsPage from "./pages/ErrorsPage";
 import BackupsPage from "./pages/BackupsPage";
+import RUMPage from "./pages/RUMPage";
 import SLOsPage from "./pages/SLOsPage";
 import SLODetailPage from "./pages/SLODetailPage";
 import IncidentsPage from "./pages/IncidentsPage";
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="/oncall" element={<OnCallPage />} />
             <Route path="/errors" element={<ErrorsPage />} />
             <Route path="/backups" element={<BackupsPage />} />
+            <Route path="/rum" element={<RUMPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/alerts/*" element={<AlertsPage />} />
             <Route path="/slos" element={<SLOsPage />} />

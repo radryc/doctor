@@ -657,6 +657,19 @@ export const api = {
       `/v1/oncall/resolve?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
     ),
 
+  getRUMSummary: () =>
+    fetchJSON<{
+      from: string;
+      to: string;
+      summary: {
+        pageViews: number;
+        errorCount: number;
+        errorRate: number;
+        vitals: Record<string, { count: number; p50: number; p75: number; p95: number }>;
+        topPages: { url: string; count: number }[];
+      };
+    }>("/v1/rum/summary"),
+
   getBackupCatalog: () =>
     fetchJSON<{
       catalog: { component: string; rpo: number; rto: number; method: string; cadence: string }[];

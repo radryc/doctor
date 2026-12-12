@@ -27,6 +27,7 @@ import (
 	"github.com/radryc/doctor/internal/federation"
 	"github.com/radryc/doctor/internal/proxy"
 	"github.com/radryc/doctor/internal/quota"
+	"github.com/radryc/doctor/internal/rum"
 	"github.com/radryc/doctor/internal/segment"
 	monofsstore "github.com/radryc/doctor/internal/store/monofs"
 	"github.com/radryc/doctor/internal/tlsconfig"
@@ -80,6 +81,9 @@ type Service struct {
 	errorStore             ErrorStore
 	costStore              CostStore
 	profileStore           ProfileStore
+	rumStore               *rum.Store
+	rumPolicy              rum.Policy
+	rumLimiter             *rum.Limiter
 	quotaEngine            *quota.Engine
 	quotaProvider          *quota.Provider
 	auditLogPath           string
@@ -999,6 +1003,9 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/v2/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/services/discover", s.handleServiceDiscovery)
 	mux.HandleFunc("/v1/services/suggest", s.handleServiceSuggest)
+	mux.HandleFunc("/v1/rum/ingest", s.handleRUMIngest)
+	mux.HandleFunc("/v1/rum/summary", s.handleRUMSummary)
+	mux.HandleFunc("/rum.js", s.handleRUMSDK)
 	mux.HandleFunc("/v1/profiles/", s.handleProfilesRouter)
 	mux.HandleFunc("/v1/backup/catalog", s.handleBackupCatalog)
 	mux.HandleFunc("/v1/cost/", s.handleCostRouter)

@@ -26,6 +26,7 @@ import (
 	"github.com/radryc/doctor/internal/query"
 	"github.com/radryc/doctor/internal/quota"
 	"github.com/radryc/doctor/internal/ruler"
+	"github.com/radryc/doctor/internal/rum"
 	awsstore "github.com/radryc/doctor/internal/store/aws"
 	gcpstore "github.com/radryc/doctor/internal/store/gcp"
 	monofsstore "github.com/radryc/doctor/internal/store/monofs"
@@ -156,6 +157,9 @@ func main() {
 		svc.SetErrorStore(appobs.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/errors"))
 		svc.SetCostStore(costpkg.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/cost"))
 		svc.SetProfileStore(appobs.NewProfileStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/profiles"))
+		if cfg.RUMEnabled {
+			svc.SetRUM(rum.NewStore(sharedFS, cfg.MonoFSFileToken, cfg.RUMStoreRoot), rum.Policy{AllowedOrigins: cfg.RUMAllowedOrigins}, rum.NewLimiter(cfg.RUMRatePerMinute, time.Minute))
+		}
 		go svc.CostMetricsLoop(ctx)
 	}
 
@@ -429,7 +433,7 @@ func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *
 		BreakGlassToken: cfg.BreakGlassToken,
 		Require:         cfg.AuthRequire,
 		RequireLogin:    cfg.OIDCRequireLogin,
-		ExemptPaths:     cfg.AuthExemptPaths,
+		ExemptPaths:     append(append([]string{}, cfg.AuthExemptPaths...), "/v1/rum/ingest", "/rum.js"),
 	}
 	verifier, err := auth.NewVerifier(authCfg)
 	if err != nil {
