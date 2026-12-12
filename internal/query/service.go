@@ -79,6 +79,7 @@ type Service struct {
 	dashboardStore         DashboardStore
 	errorStore             ErrorStore
 	costStore              CostStore
+	profileStore           ProfileStore
 	quotaEngine            *quota.Engine
 	quotaProvider          *quota.Provider
 	auditLogPath           string
@@ -998,6 +999,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/v2/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/services/discover", s.handleServiceDiscovery)
 	mux.HandleFunc("/v1/services/suggest", s.handleServiceSuggest)
+	mux.HandleFunc("/v1/profiles/", s.handleProfilesRouter)
 	mux.HandleFunc("/v1/backup/catalog", s.handleBackupCatalog)
 	mux.HandleFunc("/v1/cost/", s.handleCostRouter)
 	mux.HandleFunc("/v1/cost", s.handleCostRouter)

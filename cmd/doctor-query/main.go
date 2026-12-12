@@ -155,6 +155,7 @@ func main() {
 		svc.SetDashboardStore(dashStore)
 		svc.SetErrorStore(appobs.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/errors"))
 		svc.SetCostStore(costpkg.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/cost"))
+		svc.SetProfileStore(appobs.NewProfileStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/profiles"))
 		go svc.CostMetricsLoop(ctx)
 	}
 
