@@ -650,6 +650,30 @@ export const api = {
       `/v1/oncall/resolve?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
     ),
 
+  getErrors: (tenant: string, partition: string, status?: string) =>
+    fetchJSON<{ tenant: string; partition: string; issues: ErrorIssue[] }>(
+      `/v1/errors?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}${
+        status ? `&status=${encodeURIComponent(status)}` : ""
+      }`
+    ),
+
+  getError: (id: string, tenant: string, partition: string) =>
+    fetchJSON<ErrorIssue>(
+      `/v1/errors/${encodeURIComponent(id)}?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
+    ),
+
+  updateErrorStatus: (
+    id: string,
+    tenant: string,
+    partition: string,
+    body: { status: "open" | "resolved" | "ignored"; assignee?: string; release?: string }
+  ) =>
+    fetchJSONBody<ErrorIssue>(
+      `/v1/errors/${encodeURIComponent(id)}/status?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`,
+      "POST",
+      body
+    ),
+
   getOnCallSchedules: (tenant: string, partition: string) =>
     fetchJSON<OnCallScheduleList>(
       `/v1/oncall/schedules?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
@@ -917,4 +941,22 @@ export const api = {
 
   exportDashboards: (params: URLSearchParams) =>
     `/v1/dashboards/export?${params}`,
-};
+};export interface ErrorIssue {
+  id: string;
+  tenant: string;
+  partition?: string;
+  service?: string;
+  type: string;
+  fingerprint: string;
+  firstSeen: string;
+  lastSeen: string;
+  count: number;
+  status: "open" | "resolved" | "ignored";
+  owner?: string;
+  assignee?: string;
+  release?: string;
+  regression?: boolean;
+  resolvedAt?: string;
+}
+
+

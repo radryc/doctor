@@ -16,6 +16,7 @@ import QuotaPage from "./pages/QuotaPage";
 import CacheStatsPage from "./pages/CacheStatsPage";
 import AlertsPage from "./pages/AlertsPage";
 import OnCallPage from "./pages/OnCallPage";
+import ErrorsPage from "./pages/ErrorsPage";
 import SLOsPage from "./pages/SLOsPage";
 import SLODetailPage from "./pages/SLODetailPage";
 import IncidentsPage from "./pages/IncidentsPage";
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/quota" element={<QuotaPage />} />
             <Route path="/cache" element={<CacheStatsPage />} />
             <Route path="/oncall" element={<OnCallPage />} />
+            <Route path="/errors" element={<ErrorsPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/alerts/*" element={<AlertsPage />} />
             <Route path="/slos" element={<SLOsPage />} />
