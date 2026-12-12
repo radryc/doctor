@@ -172,3 +172,21 @@ func BenchmarkDerive(b *testing.B) {
 		_, _ = Derive(c, obs, observed, now)
 	}
 }
+
+func TestMaintenanceCovers(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	window := Maintenance{From: now.Add(-time.Hour), To: now.Add(time.Hour)}
+	if !window.Covers(now) {
+		t.Fatal("window should cover now")
+	}
+	if window.Covers(now.Add(-2*time.Hour)) || window.Covers(now.Add(2*time.Hour)) {
+		t.Fatal("window should not cover outside bounds")
+	}
+	if window.Covers(window.To) {
+		t.Fatal("window end is exclusive")
+	}
+	var nilWindow *Maintenance
+	if nilWindow.Covers(now) {
+		t.Fatal("nil window should not cover")
+	}
+}

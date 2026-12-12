@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os/signal"
@@ -153,12 +154,30 @@ type componentView struct {
 }
 
 type pageView struct {
-	ID         string          `json:"id"`
-	Name       string          `json:"name"`
-	Tenant     string          `json:"tenant,omitempty"`
-	Visibility string          `json:"visibility"`
-	UpdatedAt  time.Time       `json:"updatedAt,omitempty"`
-	Components []componentView `json:"components"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Tenant      string            `json:"tenant,omitempty"`
+	Visibility  string            `json:"visibility"`
+	UpdatedAt   time.Time         `json:"updatedAt,omitempty"`
+	Components  []componentView   `json:"components"`
+	Maintenance []maintenanceView `json:"maintenance,omitempty"`
+}
+
+type maintenanceView struct {
+	ID          string    `json:"id"`
+	Components  []string  `json:"components,omitempty"`
+	From        time.Time `json:"from"`
+	To          time.Time `json:"to"`
+	Description string    `json:"description,omitempty"`
+	Active      bool      `json:"active"`
+}
+
+type maintenanceRequest struct {
+	ID          string    `json:"id,omitempty"`
+	Components  []string  `json:"components,omitempty"`
+	From        time.Time `json:"from"`
+	To          time.Time `json:"to"`
+	Description string    `json:"description,omitempty"`
 }
 
 type updateView struct {
@@ -197,6 +216,8 @@ func (s *server) handleStatusRoute(w http.ResponseWriter, r *http.Request) {
 		s.handleIncidents(w, r, pageName)
 	case len(parts) == 2 && parts[1] == "feed.xml":
 		s.handleFeed(w, r, pageName)
+	case len(parts) == 2 && parts[1] == "maintenance":
+		s.handleMaintenance(w, r, pageName)
 	case len(parts) == 2 && parts[1] == "updates" && r.Method == http.MethodPost:
 		s.handleCreateUpdate(w, r, pageName)
 	case len(parts) >= 3 && parts[1] == "updates":
@@ -225,7 +246,7 @@ func (s *server) handleAllPages(w http.ResponseWriter, r *http.Request) {
 		if pages[i].Visibility != "public" {
 			allPublic = false
 		}
-		out = append(out, s.view(&pages[i]))
+		out = append(out, s.view(r.Context(), &pages[i]))
 	}
 	body := map[string]any{"pages": out}
 	s.writeJSONCached(w, r, body, allPublic)
@@ -245,7 +266,7 @@ func (s *server) handlePage(w http.ResponseWriter, r *http.Request, name string)
 		writeError(w, http.StatusNotFound, "page not found")
 		return
 	}
-	s.writeJSONCached(w, r, s.view(page), page.Visibility == "public")
+	s.writeJSONCached(w, r, s.view(r.Context(), page), page.Visibility == "public")
 }
 
 func (s *server) handleIncidents(w http.ResponseWriter, r *http.Request, name string) {
@@ -321,6 +342,59 @@ func (s *server) handleFeed(w http.ResponseWriter, r *http.Request, name string)
 		return
 	}
 	_, _ = w.Write([]byte(body.String()))
+}
+
+func (s *server) handleMaintenance(w http.ResponseWriter, r *http.Request, pageName string) {
+	page, _, err := s.store.GetPage(r.Context(), s.tenant(r), pageName)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if page == nil || !s.visible(page) {
+		writeError(w, http.StatusNotFound, "page not found")
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		windows, err := s.store.ListMaintenance(r.Context(), s.tenant(r), pageName)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		now := s.currentTime()
+		out := make([]maintenanceView, 0, len(windows))
+		for _, window := range windows {
+			out = append(out, maintenanceView{
+				ID: window.ID, Components: window.Components,
+				From: window.From, To: window.To, Description: window.Description, Active: window.Covers(now),
+			})
+		}
+		s.writeJSONCached(w, r, map[string]any{"page": pageName, "maintenance": out}, page.Visibility == "public")
+	case http.MethodPost:
+		var req maintenanceRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+		if strings.TrimSpace(req.ID) == "" {
+			req.ID = fmt.Sprintf("mw-%d", s.currentTime().UnixNano())
+		}
+		window := status.Maintenance{
+			Version: 1, ID: req.ID, Tenant: s.tenant(r), Page: pageName,
+			Components: req.Components, From: req.From, To: req.To, Description: req.Description,
+		}
+		if err := s.store.PutMaintenance(r.Context(), window); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSONStatus(w, http.StatusCreated, maintenanceView{
+			ID: window.ID, Components: window.Components,
+			From: window.From, To: window.To, Description: window.Description,
+			Active: window.Covers(s.currentTime()),
+		})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
 }
 
 func (s *server) handleCreateUpdate(w http.ResponseWriter, r *http.Request, pageName string) {
@@ -459,17 +533,44 @@ func (s *server) visible(page *status.Page) bool {
 	return true
 }
 
-func (s *server) view(page *status.Page) pageView {
+func (s *server) view(ctx context.Context, page *status.Page) pageView {
 	now := s.currentTime()
 	view := pageView{ID: page.ID, Name: page.Name, Tenant: page.Tenant, Visibility: page.Visibility, UpdatedAt: page.UpdatedAt}
+	windows, _ := s.store.ListMaintenance(ctx, s.tenantFromContext(ctx, page), page.ID)
+	active := map[string]bool{}
+	for _, window := range windows {
+		isActive := window.Covers(now)
+		view.Maintenance = append(view.Maintenance, maintenanceView{
+			ID: window.ID, Components: window.Components,
+			From: window.From, To: window.To, Description: window.Description, Active: isActive,
+		})
+		if !isActive {
+			continue
+		}
+		if len(window.Components) == 0 {
+			active["*"] = true
+			continue
+		}
+		for _, component := range window.Components {
+			active[component] = true
+		}
+	}
 	for _, component := range page.Components {
-		state, _ := status.Derive(component, status.Observations{}, nil, now)
+		obs := status.Observations{Maintenance: active["*"] || active[component.ID]}
+		state, _ := status.Derive(component, obs, nil, now)
 		view.Components = append(view.Components, componentView{
 			ID: component.ID, Name: component.Name, Group: component.Group,
 			State: state, Since: now,
 		})
 	}
 	return view
+}
+
+func (s *server) tenantFromContext(ctx context.Context, page *status.Page) string {
+	if page != nil && strings.TrimSpace(page.Tenant) != "" {
+		return page.Tenant
+	}
+	return "default"
 }
 
 func (s *server) writeJSONCached(w http.ResponseWriter, r *http.Request, value any, public bool) {

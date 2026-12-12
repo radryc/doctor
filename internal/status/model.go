@@ -199,6 +199,14 @@ func (s *Source) Validate() error {
 	return nil
 }
 
+// Covers reports whether the window is active at t.
+func (m *Maintenance) Covers(t time.Time) bool {
+	if m == nil {
+		return false
+	}
+	return !t.Before(m.From) && t.Before(m.To)
+}
+
 // Validate checks a maintenance window.
 func (m *Maintenance) Validate() error {
 	if strings.TrimSpace(m.ID) == "" {

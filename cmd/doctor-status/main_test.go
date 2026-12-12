@@ -169,3 +169,53 @@ func TestStatusManualUpdatePublish(t *testing.T) {
 		t.Fatalf("publish missing = %d", rec.Code)
 	}
 }
+
+func TestMaintenanceWindowDerivesState(t *testing.T) {
+	srv, _, now := statusTestServer(t)
+	body := maintenanceRequest{
+		ID: "mw-1", Components: []string{"api"},
+		From: now.Add(-time.Minute), To: now.Add(time.Hour), Description: "database upgrade",
+	}
+	rec := statusRequest(t, srv, http.MethodPost, "/status/public/maintenance", body, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create maintenance = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = statusRequest(t, srv, http.MethodGet, "/status/public", nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("page = %d %s", rec.Code, rec.Body.String())
+	}
+	var view pageView
+	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Components) != 1 || view.Components[0].State != status.StateMaintenance {
+		t.Fatalf("components = %+v", view.Components)
+	}
+	if len(view.Maintenance) != 1 || !view.Maintenance[0].Active {
+		t.Fatalf("maintenance = %+v", view.Maintenance)
+	}
+
+	expired := maintenanceRequest{ID: "mw-old", From: now.Add(-2 * time.Hour), To: now.Add(-time.Hour)}
+	if rec := statusRequest(t, srv, http.MethodPost, "/status/public/maintenance", expired, nil); rec.Code != http.StatusCreated {
+		t.Fatalf("expired create = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = statusRequest(t, srv, http.MethodGet, "/status/public/maintenance", nil, nil)
+	var list struct {
+		Maintenance []maintenanceView `json:"maintenance"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Maintenance) != 2 {
+		t.Fatalf("maintenance list = %+v", list.Maintenance)
+	}
+	active := 0
+	for _, window := range list.Maintenance {
+		if window.Active {
+			active++
+		}
+	}
+	if active != 1 {
+		t.Fatalf("active windows = %d, want 1", active)
+	}
+}
