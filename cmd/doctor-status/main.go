@@ -154,6 +154,7 @@ func (s *server) handler() http.Handler {
 	mux.Handle("/metrics", promhttp.Handler())
 	mux.HandleFunc("/status.json", s.handleAllPages)
 	mux.HandleFunc("/status/pages", s.handlePages)
+	mux.HandleFunc("/", s.handleRoot)
 	mux.HandleFunc("/status/", s.handleStatusRoute)
 
 	verifiers := make([]authz.TokenVerifier, 0, 1)
@@ -239,6 +240,8 @@ func (s *server) handleStatusRoute(w http.ResponseWriter, r *http.Request) {
 		s.handlePage(w, r, pageName)
 	case len(parts) == 2 && parts[1] == "subscribers":
 		s.handleSubscribers(w, r, pageName)
+	case len(parts) == 2 && parts[1] == "embed-token":
+		s.handleEmbedToken(w, r, pageName)
 	case len(parts) == 2 && parts[1] == "confirm":
 		s.handleConfirm(w, r, pageName)
 	case len(parts) == 2 && parts[1] == "unsubscribe":
@@ -335,11 +338,11 @@ func (s *server) handlePage(w http.ResponseWriter, r *http.Request, name string)
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if page == nil || !s.visible(page) {
+	if page == nil || !s.pageVisibleWithToken(r, page) {
 		writeError(w, http.StatusNotFound, "page not found")
 		return
 	}
-	s.writeJSONCached(w, r, s.view(r.Context(), page), page.Visibility == "public")
+	s.writeJSONCached(w, r, s.view(r.Context(), page), page.Visibility == "public" && s.visible(page))
 }
 
 func (s *server) handleIncidents(w http.ResponseWriter, r *http.Request, name string) {

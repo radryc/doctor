@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -398,5 +399,62 @@ func TestSubscriberDoubleOptInAndWebhookDelivery(t *testing.T) {
 	}
 	if !strings.Contains(delivered, `"updateId"`) || !strings.Contains(delivered, "second") {
 		t.Fatalf("delivered = %q", delivered)
+	}
+}
+
+func TestEmbedTokenAndGating(t *testing.T) {
+	srv, _, now := statusTestServer(t)
+	srv.cfg.EmbedSecret = "secret"
+	token, expires, err := srv.issueEmbedToken("public", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !expires.After(now) || !srv.verifyEmbedToken("public", token) {
+		t.Fatalf("token=%q expires=%s", token, expires)
+	}
+	if srv.verifyEmbedToken("other", token) {
+		t.Fatal("token should be page-bound")
+	}
+	if srv.verifyEmbedToken("public", token+"x") {
+		t.Fatal("tampered token should fail")
+	}
+	srv.now = func() time.Time { return now.Add(2 * time.Minute) }
+	if srv.verifyEmbedToken("public", token) {
+		t.Fatal("expired token should fail")
+	}
+	srv.now = func() time.Time { return now }
+
+	srv.cfg.Public = false
+	if rec := statusRequest(t, srv, http.MethodGet, "/status/public", nil, nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("without token = %d", rec.Code)
+	}
+	if rec := statusRequest(t, srv, http.MethodGet, "/status/public?embed="+url.QueryEscape(token), nil, nil); rec.Code != http.StatusOK {
+		t.Fatalf("with token = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestCustomDomainRoot(t *testing.T) {
+	srv, store, _ := statusTestServer(t)
+	page := status.Page{
+		ID: "domain", Name: "Domain status", Tenant: "default", Visibility: "public", Domain: "status.example.com",
+		Components: []status.Component{{ID: "api", Name: "API", Sources: []status.Source{{Kind: "partition", Partition: "api"}}}},
+	}
+	if err := store.PutPage(context.Background(), page, "absent"); err != nil {
+		t.Fatal(err)
+	}
+	srv.cfg.Public = true
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Host = "status.example.com"
+	rec := httptest.NewRecorder()
+	srv.handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Domain status") {
+		t.Fatalf("domain = %d %s", rec.Code, rec.Body.String())
+	}
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Host = "unknown.example.com"
+	rec = httptest.NewRecorder()
+	srv.handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown domain = %d", rec.Code)
 	}
 }

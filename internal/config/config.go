@@ -659,6 +659,7 @@ type StatusConfig struct {
 	MirrorKind          string
 	MirrorToken         string
 	MirrorAllowPrivate  bool
+	EmbedSecret         string
 }
 
 // LoadStatus loads the doctor-status configuration from the environment.
@@ -686,6 +687,7 @@ func LoadStatus(service string) StatusConfig {
 		MirrorKind:          envString("DOCTOR_STATUS_MIRROR_KIND", "slack"),
 		MirrorToken:         envString("DOCTOR_STATUS_MIRROR_TOKEN", ""),
 		MirrorAllowPrivate:  envBool("DOCTOR_STATUS_MIRROR_ALLOW_PRIVATE", false),
+		EmbedSecret:         envString("DOCTOR_STATUS_EMBED_SECRET", ""),
 	}
 }
 
