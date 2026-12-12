@@ -1,0 +1,238 @@
+// Command doctor-cost normalizes AWS CUR exports and runs the showback
+// allocation engine.
+package main
+
+import (
+	"encoding/csv"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/radryc/doctor/internal/cost"
+	"gopkg.in/yaml.v3"
+)
+
+func main() {
+	os.Exit(realMain(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func realMain(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		usage(stderr)
+		return 2
+	}
+	switch args[0] {
+	case "normalize":
+		return normalizeCommand(args[1:], stdout, stderr)
+	case "allocate":
+		return allocateCommand(args[1:], stdout, stderr)
+	case "summary":
+		return summaryCommand(args[1:], stdout, stderr)
+	case "export":
+		return exportCommand(args[1:], stdout, stderr)
+	case "help", "-h", "--help":
+		usage(stdout)
+		return 0
+	default:
+		fmt.Fprintf(stderr, "unknown command %q\n", args[0])
+		usage(stderr)
+		return 2
+	}
+}
+
+func usage(w io.Writer) {
+	fmt.Fprint(w, `usage:
+  doctor-cost normalize --file cur.csv [--out rows.json]
+  doctor-cost allocate --rows rows.json --rules rules.yaml [--format json|table]
+  doctor-cost summary --rows rows.json --rules rules.yaml [--format json|table]
+  doctor-cost export --rows rows.json --rules rules.yaml --out showback.csv
+`)
+}
+
+func normalizeCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("normalize", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	file := flags.String("file", "", "AWS CUR CSV (required)")
+	out := flags.String("out", "", "output JSON file (default stdout)")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *file == "" {
+		fmt.Fprintln(stderr, "--file is required")
+		return 2
+	}
+	f, err := os.Open(*file)
+	if err != nil {
+		fmt.Fprintf(stderr, "open CUR: %v\n", err)
+		return 1
+	}
+	defer f.Close()
+	rows, err := cost.ParseCURCSV(f)
+	if err != nil {
+		fmt.Fprintf(stderr, "normalize: %v\n", err)
+		return 1
+	}
+	data, err := json.MarshalIndent(rows, "", "  ")
+	if err != nil {
+		fmt.Fprintf(stderr, "encode rows: %v\n", err)
+		return 1
+	}
+	if *out == "" {
+		_, _ = stdout.Write(append(data, '\n'))
+		return 0
+	}
+	if err := os.WriteFile(*out, append(data, '\n'), 0o600); err != nil {
+		fmt.Fprintf(stderr, "write rows: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "normalized %d rows to %s\n", len(rows), *out)
+	return 0
+}
+
+func allocateCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("allocate", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	rowsPath := flags.String("rows", "", "normalized rows JSON (required)")
+	rulesPath := flags.String("rules", "", "allocation rules YAML (required)")
+	format := flags.String("format", "json", "json|table")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	rows, rules, code := loadInputs(*rowsPath, *rulesPath, stderr)
+	if code != 0 {
+		return code
+	}
+	allocated, coverage := cost.AllocateRows(rows, rules)
+	if strings.EqualFold(*format, "json") {
+		_ = json.NewEncoder(stdout).Encode(map[string]any{"allocated": allocated, "coverage": coverage})
+		return 0
+	}
+	fmt.Fprintf(stdout, "%-24s %-12s %-10s %s\n", "PARTITION", "AMOUNT", "CURRENCY", "SOURCE")
+	for _, item := range allocated {
+		fmt.Fprintf(stdout, "%-24s %-12.2f %-10s %s\n", item.Partition, item.Amount, item.Row.Currency, item.Row.ResourceID)
+	}
+	fmt.Fprintf(stdout, "coverage: %.1f%% (%0.2f allocated, %0.2f untagged)\n", coverage.Ratio*100, coverage.Allocated, coverage.Untagged)
+	return 0
+}
+
+func summaryCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("summary", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	rowsPath := flags.String("rows", "", "normalized rows JSON (required)")
+	rulesPath := flags.String("rules", "", "allocation rules YAML (required)")
+	format := flags.String("format", "json", "json|table")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	rows, rules, code := loadInputs(*rowsPath, *rulesPath, stderr)
+	if code != 0 {
+		return code
+	}
+	allocated, coverage := cost.AllocateRows(rows, rules)
+	totals := map[string]float64{}
+	currencies := map[string]string{}
+	for _, item := range allocated {
+		totals[item.Partition] += item.Amount
+		currencies[item.Partition] = item.Row.Currency
+	}
+	names := make([]string, 0, len(totals))
+	for name := range totals {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	if strings.EqualFold(*format, "json") {
+		_ = json.NewEncoder(stdout).Encode(map[string]any{"totals": totals, "coverage": coverage})
+		return 0
+	}
+	fmt.Fprintf(stdout, "%-24s %-12s %s\n", "PARTITION", "AMOUNT", "CURRENCY")
+	for _, name := range names {
+		fmt.Fprintf(stdout, "%-24s %-12.2f %s\n", name, totals[name], currencies[name])
+	}
+	fmt.Fprintf(stdout, "coverage: %.1f%%\n", coverage.Ratio*100)
+	return 0
+}
+
+func exportCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("export", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	rowsPath := flags.String("rows", "", "normalized rows JSON (required)")
+	rulesPath := flags.String("rules", "", "allocation rules YAML (required)")
+	out := flags.String("out", "-", "CSV output file (default stdout)")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	rows, rules, code := loadInputs(*rowsPath, *rulesPath, stderr)
+	if code != 0 {
+		return code
+	}
+	allocated, _ := cost.AllocateRows(rows, rules)
+	target := stdout
+	var file *os.File
+	if *out != "-" {
+		var err error
+		file, err = os.Create(*out)
+		if err != nil {
+			fmt.Fprintf(stderr, "create export: %v\n", err)
+			return 1
+		}
+		defer file.Close()
+		target = file
+	}
+	writer := csv.NewWriter(target)
+	_ = writer.Write([]string{"partition", "billingAccount", "provider", "service", "resourceId", "region", "usageStart", "usageEnd", "chargeType", "amount", "currency"})
+	for _, item := range allocated {
+		_ = writer.Write([]string{
+			item.Partition, item.Row.BillingAccount, item.Row.Provider, item.Row.Service,
+			item.Row.ResourceID, item.Row.Region,
+			item.Row.UsageStart.Format(time.RFC3339), item.Row.UsageEnd.Format(time.RFC3339),
+			item.Row.ChargeType, fmt.Sprintf("%.6f", item.Amount), item.Row.Currency,
+		})
+	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		fmt.Fprintf(stderr, "write export: %v\n", err)
+		return 1
+	}
+	if *out != "-" {
+		fmt.Fprintf(stdout, "exported %d rows to %s\n", len(allocated), *out)
+	}
+	return 0
+}
+
+func loadInputs(rowsPath, rulesPath string, stderr io.Writer) ([]cost.Row, []cost.AllocationRule, int) {
+	if rowsPath == "" || rulesPath == "" {
+		fmt.Fprintln(stderr, "--rows and --rules are required")
+		return nil, nil, 2
+	}
+	rowsData, err := os.ReadFile(rowsPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "read rows: %v\n", err)
+		return nil, nil, 1
+	}
+	var rows []cost.Row
+	if err := json.Unmarshal(rowsData, &rows); err != nil {
+		fmt.Fprintf(stderr, "decode rows: %v\n", err)
+		return nil, nil, 1
+	}
+	rulesData, err := os.ReadFile(rulesPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "read rules: %v\n", err)
+		return nil, nil, 1
+	}
+	var wrapper struct {
+		Rules []cost.AllocationRule `yaml:"rules" json:"rules"`
+	}
+	var rules []cost.AllocationRule
+	if err := yaml.Unmarshal(rulesData, &wrapper); err == nil && len(wrapper.Rules) > 0 {
+		rules = wrapper.Rules
+	} else if err := yaml.Unmarshal(rulesData, &rules); err != nil {
+		fmt.Fprintf(stderr, "decode rules: %v\n", err)
+		return nil, nil, 1
+	}
+	return rows, rules, 0
+}
