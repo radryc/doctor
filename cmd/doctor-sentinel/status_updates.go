@@ -45,7 +45,7 @@ func statusLifecycleHook(baseURL, page, token string, client *http.Client) incid
 			body += ": " + inc.Resolution
 		}
 		payload, err := json.Marshal(map[string]any{
-			"incident": inc.ID, "status": status,
+			"incident": inc.ID, "status": status, "source": "sentinel",
 			"components": []string{inc.Partition}, "body": body, "publish": false,
 		})
 		if err != nil {

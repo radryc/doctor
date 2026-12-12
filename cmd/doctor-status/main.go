@@ -219,6 +219,7 @@ type updateView struct {
 
 type updateRequest struct {
 	ID         string              `json:"id,omitempty"`
+	Source     string              `json:"source,omitempty"`
 	Incident   string              `json:"incident,omitempty"`
 	Status     status.UpdateStatus `json:"status"`
 	Components []string            `json:"components,omitempty"`
@@ -637,10 +638,18 @@ func (s *server) handleCreateUpdate(w http.ResponseWriter, r *http.Request, page
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	requested := req.Components
+	if strings.EqualFold(strings.TrimSpace(req.Source), "sentinel") {
+		requested = filterAutomatedComponents(page, requested)
+		if len(requested) == 0 {
+			writeError(w, http.StatusConflict, "all affected components require human updates")
+			return
+		}
+	}
 	now := s.currentTime()
 	update := status.Update{
 		Version: 1, ID: strings.TrimSpace(req.ID), Tenant: s.tenant(r), Page: pageName,
-		Incident: strings.TrimSpace(req.Incident), Status: req.Status, Components: req.Components,
+		Incident: strings.TrimSpace(req.Incident), Status: req.Status, Components: requested,
 		Body: strings.TrimSpace(req.Body), Author: s.author(r), Published: req.Publish,
 		PublishAt: req.PublishAt,
 	}
@@ -712,6 +721,22 @@ func (s *server) handleUpdateRoute(w http.ResponseWriter, r *http.Request, pageN
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func filterAutomatedComponents(page *status.Page, requested []string) []string {
+	human := map[string]bool{}
+	for _, component := range page.Components {
+		if component.RequireHuman {
+			human[component.ID] = true
+		}
+	}
+	filtered := make([]string, 0, len(requested))
+	for _, id := range requested {
+		if !human[id] {
+			filtered = append(filtered, id)
+		}
+	}
+	return filtered
 }
 
 func (s *server) maybeNotify(ctx context.Context, pageName string, update status.Update) {

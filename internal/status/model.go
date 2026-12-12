@@ -62,6 +62,8 @@ type Component struct {
 	StaleAfter   string   `json:"staleAfter,omitempty" yaml:"staleAfter,omitempty"`
 	ShowUptime   bool     `json:"showUptime,omitempty" yaml:"showUptime,omitempty"`
 	ShowLatency  bool     `json:"showLatency,omitempty" yaml:"showLatency,omitempty"`
+	// RequireHuman keeps automated (Sentinel) drafts off this component.
+	RequireHuman bool `json:"requireHuman,omitempty" yaml:"requireHuman,omitempty"`
 }
 
 // Source maps one observed signal to public states.

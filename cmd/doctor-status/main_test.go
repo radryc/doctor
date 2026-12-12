@@ -458,3 +458,40 @@ func TestCustomDomainRoot(t *testing.T) {
 		t.Fatalf("unknown domain = %d", rec.Code)
 	}
 }
+
+func TestSentinelDraftsRespectRequireHuman(t *testing.T) {
+	srv, store, _ := statusTestServer(t)
+	page := status.Page{
+		ID: "human", Name: "Human gate", Tenant: "default", Visibility: "internal",
+		Components: []status.Component{
+			{ID: "api", Name: "API", RequireHuman: true, Sources: []status.Source{{Kind: "partition", Partition: "api"}}},
+			{ID: "web", Name: "Web", Sources: []status.Source{{Kind: "partition", Partition: "web"}}},
+		},
+	}
+	if err := store.PutPage(context.Background(), page, "absent"); err != nil {
+		t.Fatal(err)
+	}
+	rec := statusRequest(t, srv, http.MethodPost, "/status/human/updates", map[string]any{
+		"source": "sentinel", "status": "investigating", "body": "auto",
+		"components": []string{"api", "web"},
+	}, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"web"`) || strings.Contains(rec.Body.String(), `"api"`) {
+		t.Fatalf("components = %s", rec.Body.String())
+	}
+	rec = statusRequest(t, srv, http.MethodPost, "/status/human/updates", map[string]any{
+		"source": "sentinel", "status": "investigating", "body": "auto", "components": []string{"api"},
+	}, nil)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("all-human = %d %s", rec.Code, rec.Body.String())
+	}
+	// A human update can still target the gated component.
+	rec = statusRequest(t, srv, http.MethodPost, "/status/human/updates", map[string]any{
+		"status": "investigating", "body": "manual", "components": []string{"api"},
+	}, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("manual = %d %s", rec.Code, rec.Body.String())
+	}
+}
