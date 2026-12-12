@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,6 +132,33 @@ func TestCostRightsize(t *testing.T) {
 		t.Fatalf("code=%d stderr=%s", code, errOut.String())
 	}
 	if !strings.Contains(out.String(), `"workload":"api"`) || !strings.Contains(out.String(), `"monthlySavingsUsd"`) {
+		t.Fatalf("out=%s", out.String())
+	}
+}
+
+func TestCostPublish(t *testing.T) {
+	var auth string
+	var batch map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&batch)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer server.Close()
+	dir := t.TempDir()
+	rowsPath := filepath.Join(dir, "rows.json")
+	rows := `[{"service":"EC2","usageStart":"2026-12-01T00:00:00Z","cost":1.5,"currency":"USD","tags":{"partition":"payments"}}]`
+	if err := os.WriteFile(rowsPath, []byte(rows), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := realMain([]string{"publish", "--rows", rowsPath, "--period", "2026-12-01", "--url", server.URL, "--token", "tok"}, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%s", code, errOut.String())
+	}
+	if auth != "Bearer tok" || batch["period"] != "2026-12-01" {
+		t.Fatalf("auth=%q batch=%+v", auth, batch)
+	}
+	if !strings.Contains(out.String(), "published 1 rows") {
 		t.Fatalf("out=%s", out.String())
 	}
 }

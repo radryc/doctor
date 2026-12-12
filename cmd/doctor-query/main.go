@@ -18,6 +18,7 @@ import (
 	"github.com/radryc/doctor/internal/appobs"
 	"github.com/radryc/doctor/internal/auth"
 	"github.com/radryc/doctor/internal/config"
+	costpkg "github.com/radryc/doctor/internal/cost"
 	"github.com/radryc/doctor/internal/dashboards"
 	"github.com/radryc/doctor/internal/federation"
 	"github.com/radryc/doctor/internal/netguard"
@@ -153,6 +154,7 @@ func main() {
 		dashStore := dashboards.NewStore(sharedFS, cfg.MonoFSFileToken, cfg.DashboardsStoreRoot)
 		svc.SetDashboardStore(dashStore)
 		svc.SetErrorStore(appobs.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/errors"))
+		svc.SetCostStore(costpkg.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/cost"))
 	}
 
 	// Repo-managed access policy: filter logs and traces per partition. The

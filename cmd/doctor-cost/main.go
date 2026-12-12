@@ -3,11 +3,13 @@
 package main
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"sort"
 	"strings"
@@ -41,6 +43,8 @@ func realMain(args []string, stdout, stderr io.Writer) int {
 		return forecastCommand(args[1:], stdout, stderr)
 	case "rightsize":
 		return rightsizeCommand(args[1:], stdout, stderr)
+	case "publish":
+		return publishCommand(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		usage(stdout)
 		return 0
@@ -60,6 +64,7 @@ func usage(w io.Writer) {
   doctor-cost budget --rows rows.json --rules rules.yaml --budgets budgets.yaml [--format json|table]
   doctor-cost forecast --rows rows.json [--format json|table]
   doctor-cost rightsize --usage usage.json [--cpu-price 0.03] [--mem-price 0.004] [--format json|table]
+  doctor-cost publish --rows rows.json --period 2026-12-01 --url http://doctor-query:18080 [--tenant default] [--token T]
 `)
 }
 
@@ -337,6 +342,67 @@ func forecastCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "method=%s days=%d next30=%.2f next90=%.2f band=[%.2f,%.2f]\n",
 		forecast.Method, forecast.Days, forecast.Next30, forecast.Next90, forecast.Lower, forecast.Upper)
+	return 0
+}
+
+func publishCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("publish", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	rowsPath := flags.String("rows", "", "normalized rows JSON (required)")
+	period := flags.String("period", "", "billing day YYYY-MM-DD (required)")
+	baseURL := flags.String("url", "", "doctor-query base URL (required)")
+	tenant := flags.String("tenant", "default", "tenant")
+	source := flags.String("source", "aws-cur", "source label")
+	token := flags.String("token", "", "bearer token (or DOCTOR_COST_TOKEN)")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *rowsPath == "" || *period == "" || *baseURL == "" {
+		fmt.Fprintln(stderr, "--rows, --period, and --url are required")
+		return 2
+	}
+	data, err := os.ReadFile(*rowsPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "read rows: %v\n", err)
+		return 1
+	}
+	var rows []cost.Row
+	if err := json.Unmarshal(data, &rows); err != nil {
+		fmt.Fprintf(stderr, "decode rows: %v\n", err)
+		return 1
+	}
+	batch := cost.Batch{Tenant: *tenant, Period: *period, Source: *source, Rows: rows, CreatedAt: time.Now().UTC()}
+	body, err := json.Marshal(batch)
+	if err != nil {
+		fmt.Fprintf(stderr, "encode batch: %v\n", err)
+		return 1
+	}
+	endpoint := strings.TrimRight(*baseURL, "/") + "/v1/cost/ingest"
+	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		fmt.Fprintf(stderr, "request: %v\n", err)
+		return 1
+	}
+	req.Header.Set("Content-Type", "application/json")
+	bearer := *token
+	if bearer == "" {
+		bearer = os.Getenv("DOCTOR_COST_TOKEN")
+	}
+	if strings.TrimSpace(bearer) != "" {
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(bearer))
+	}
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		fmt.Fprintf(stderr, "publish: %v\n", err)
+		return 1
+	}
+	defer resp.Body.Close()
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		fmt.Fprintf(stderr, "publish: %s: %s\n", resp.Status, strings.TrimSpace(string(responseBody)))
+		return 1
+	}
+	fmt.Fprintf(stdout, "published %d rows for %s to %s\n", len(rows), *period, *tenant)
 	return 0
 }
 
