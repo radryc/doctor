@@ -39,6 +39,8 @@ func realMain(args []string, stdout, stderr io.Writer) int {
 		return budgetCommand(args[1:], stdout, stderr)
 	case "forecast":
 		return forecastCommand(args[1:], stdout, stderr)
+	case "rightsize":
+		return rightsizeCommand(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		usage(stdout)
 		return 0
@@ -57,6 +59,7 @@ func usage(w io.Writer) {
   doctor-cost export --rows rows.json --rules rules.yaml --out showback.csv
   doctor-cost budget --rows rows.json --rules rules.yaml --budgets budgets.yaml [--format json|table]
   doctor-cost forecast --rows rows.json [--format json|table]
+  doctor-cost rightsize --usage usage.json [--cpu-price 0.03] [--mem-price 0.004] [--format json|table]
 `)
 }
 
@@ -206,6 +209,45 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	if *out != "-" {
 		fmt.Fprintf(stdout, "exported %d rows to %s\n", len(allocated), *out)
+	}
+	return 0
+}
+
+func rightsizeCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("rightsize", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	usagePath := flags.String("usage", "", "workload usage JSON (required)")
+	cpuPrice := flags.Float64("cpu-price", 0.03, "blended USD per CPU core hour")
+	memPrice := flags.Float64("mem-price", 0.004, "blended USD per GiB hour")
+	format := flags.String("format", "table", "json|table")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *usagePath == "" {
+		fmt.Fprintln(stderr, "--usage is required")
+		return 2
+	}
+	data, err := os.ReadFile(*usagePath)
+	if err != nil {
+		fmt.Fprintf(stderr, "read usage: %v\n", err)
+		return 1
+	}
+	var usages []cost.WorkloadUsage
+	if err := json.Unmarshal(data, &usages); err != nil {
+		fmt.Fprintf(stderr, "decode usage: %v\n", err)
+		return 1
+	}
+	suggestions := cost.SuggestRightsize(usages, cost.NodePrice{CPUCoreHour: *cpuPrice, MemGiBHour: *memPrice})
+	if strings.EqualFold(*format, "json") {
+		_ = json.NewEncoder(stdout).Encode(map[string]any{"suggestions": suggestions})
+		return 0
+	}
+	fmt.Fprintf(stdout, "%-24s %-10s %-14s %-14s %s\n", "WORKLOAD", "SAVINGS/MO", "CPU REQUEST", "MEM REQUEST", "REASON")
+	for _, suggestion := range suggestions {
+		fmt.Fprintf(stdout, "%-24s %-10.2f %-14s %-14s %s\n", suggestion.Workload, suggestion.MonthlySavingsUSD,
+			fmt.Sprintf("%dm->%dm", suggestion.CurrentCPURequestMilli, suggestion.SuggestedCPURequestMilli),
+			fmt.Sprintf("%d->%dMiB", suggestion.CurrentMemRequestBytes/(1<<20), suggestion.SuggestedMemRequestBytes/(1<<20)),
+			suggestion.Reason)
 	}
 	return 0
 }

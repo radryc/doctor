@@ -117,3 +117,19 @@ func TestCostBudgetAndForecast(t *testing.T) {
 		t.Fatalf("forecast out=%s", out.String())
 	}
 }
+
+func TestCostRightsize(t *testing.T) {
+	dir := t.TempDir()
+	usage := filepath.Join(dir, "usage.json")
+	body := `[{"partition":"payments","workload":"api","cpuRequestMilli":2000,"cpuP95Milli":400,"memRequestBytes":4294967296,"memP95Bytes":536870912}]`
+	if err := os.WriteFile(usage, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := realMain([]string{"rightsize", "--usage", usage, "--format", "json"}, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), `"workload":"api"`) || !strings.Contains(out.String(), `"monthlySavingsUsd"`) {
+		t.Fatalf("out=%s", out.String())
+	}
+}
