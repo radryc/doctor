@@ -144,6 +144,8 @@ func (a *API) handleAlertRoute(w http.ResponseWriter, r *http.Request) {
 		a.handleInventory(w, r)
 	case path == "rules":
 		a.handleRules(w, r)
+	case path == "rules/cost":
+		a.handleRuleCost(w, r)
 	case path == "rules/preview":
 		a.handleRulePreview(w, r)
 	case path == "rules/compile":
@@ -708,6 +710,64 @@ func (a *API) handleDelivery(w http.ResponseWriter, r *http.Request) {
 		filtered = append(filtered, record)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"delivery": filtered, "returned": len(filtered)})
+}
+
+// ruleEvaluationUSD is the estimated compute cost of one rule evaluation.
+const ruleEvaluationUSD = 0.000002
+
+// handleRuleCost estimates monthly evaluation cost per rule group.
+func (a *API) handleRuleCost(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	tenant, partition := tenantPartition(r)
+	identity := a.identity(r)
+	if !identity.Can(CapRulesRead, tenant, partition) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	refs, err := a.Store.ListRuleGroups(r.Context(), tenant)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	type groupCost struct {
+		Tenant              string  `json:"tenant"`
+		Partition           string  `json:"partition"`
+		Group               string  `json:"group"`
+		Interval            string  `json:"interval"`
+		Rules               int     `json:"rules"`
+		EvaluationsPerMonth float64 `json:"evaluationsPerMonth"`
+		EstimatedMonthlyUSD float64 `json:"estimatedMonthlyUsd"`
+	}
+	out := make([]groupCost, 0, len(refs))
+	var total float64
+	for _, ref := range refs {
+		if partition != "" && ref.Partition != partition {
+			continue
+		}
+		if ref.File == nil || len(ref.File.Groups) == 0 {
+			continue
+		}
+		group := ref.File.Groups[0]
+		interval := time.Duration(group.IntervalOrDefault())
+		if interval <= 0 {
+			interval = time.Minute
+		}
+		evals := float64(len(group.Rules)) * (30 * 24 * time.Hour).Hours() / interval.Hours()
+		cost := evals * ruleEvaluationUSD
+		total += cost
+		out = append(out, groupCost{
+			Tenant: ref.Tenant, Partition: ref.Partition, Group: ref.Group,
+			Interval: formatDuration(interval), Rules: len(group.Rules),
+			EvaluationsPerMonth: evals, EstimatedMonthlyUSD: cost,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].EstimatedMonthlyUSD > out[j].EstimatedMonthlyUSD })
+	writeJSON(w, http.StatusOK, map[string]any{
+		"groups": out, "estimatedMonthlyUsd": total, "unitUsd": ruleEvaluationUSD,
+	})
 }
 
 func (a *API) handleRules(w http.ResponseWriter, r *http.Request) {

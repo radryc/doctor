@@ -569,6 +569,13 @@ export const api = {
       "POST"
     ),
 
+  getAlertRuleCost: (tenant: string) =>
+    fetchJSON<{
+      groups: { tenant: string; partition: string; group: string; interval: string; rules: number; evaluationsPerMonth: number; estimatedMonthlyUsd: number }[];
+      estimatedMonthlyUsd: number;
+      unitUsd: number;
+    }>(`/v1/alerts/rules/cost?tenant=${encodeURIComponent(tenant)}`),
+
   getAlertRuleGroups: (tenant: string, partition: string) =>
     fetchJSON<AlertRuleGroupsResponse>(
       `/v1/alerts/rules?tenant=${encodeURIComponent(tenant)}&partition=${encodeURIComponent(partition)}`
