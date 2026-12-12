@@ -111,9 +111,19 @@ func (r *AlertRule) KindOrDefault() RuleKind {
 		return KindLog
 	case string(KindTrace):
 		return KindTrace
-	default:
-		return KindPromQL
+	case "":
+		// Infer the kind from the populated spec so new log/trace rules do
+		// not silently become PromQL rules that can never match.
+		switch {
+		case r.Log != nil:
+			return KindLog
+		case r.Trace != nil:
+			return KindTrace
+		case r.Spec != nil:
+			return KindGuided
+		}
 	}
+	return KindPromQL
 }
 
 // Prepare validates the rule and compiles guided specs into Expr.

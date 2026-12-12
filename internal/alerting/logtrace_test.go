@@ -177,3 +177,21 @@ func TestEvaluateLogRatioRule(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestKindOrDefaultInfersSpec(t *testing.T) {
+	logRule := AlertRule{Log: &LogRuleSpec{Selector: "x", Condition: RecordCondition{Type: CondCount}}}
+	if got := logRule.KindOrDefault(); got != KindLog {
+		t.Fatalf("log kind = %s", got)
+	}
+	traceRule := AlertRule{Trace: &TraceRuleSpec{Query: "x", Condition: RecordCondition{Type: CondCount}}}
+	if got := traceRule.KindOrDefault(); got != KindTrace {
+		t.Fatalf("trace kind = %s", got)
+	}
+	guided := AlertRule{Spec: &AlertSpec{}}
+	if got := guided.KindOrDefault(); got != KindGuided {
+		t.Fatalf("guided kind = %s", got)
+	}
+	if got := (&AlertRule{}).KindOrDefault(); got != KindPromQL {
+		t.Fatalf("empty kind = %s", got)
+	}
+}
