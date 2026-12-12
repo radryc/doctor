@@ -118,3 +118,22 @@ func BenchmarkEvaluateLogRule(b *testing.B) {
 		}
 	}
 }
+
+func TestRecordRuleLabelAllowlist(t *testing.T) {
+	base := LogRuleSpec{Selector: `{service="api"}`, Condition: RecordCondition{Type: CondCount, Operator: "gt", Threshold: 1}}
+	if err := (LogRuleSpec{Selector: base.Selector, Condition: base.Condition, LabelAllowlist: []string{"service", "severity", "namespace"}}).Validate(); err != nil {
+		t.Fatalf("valid labels rejected: %v", err)
+	}
+	for _, labels := range [][]string{
+		{"trace_id"},
+		{"user_id"},
+		{"service", "service"},
+		{"bad label"},
+		{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"},
+	} {
+		rule := LogRuleSpec{Selector: base.Selector, Condition: base.Condition, LabelAllowlist: labels}
+		if err := rule.Validate(); err == nil {
+			t.Fatalf("labels %v should be rejected", labels)
+		}
+	}
+}

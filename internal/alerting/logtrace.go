@@ -81,15 +81,45 @@ func (s TraceRuleSpec) WindowOrDefault() time.Duration {
 
 // Validate checks a log rule. v1 supports count/rate/absent; ratio is rejected.
 func (s LogRuleSpec) Validate() error {
-	return validateRecordRule(s.Selector, s.Window, s.Condition, "log")
+	return validateRecordRule(s.Selector, s.Window, s.Condition, s.LabelAllowlist, "log")
 }
 
 // Validate checks a trace rule.
 func (s TraceRuleSpec) Validate() error {
-	return validateRecordRule(s.Query, s.Window, s.Condition, "trace")
+	return validateRecordRule(s.Query, s.Window, s.Condition, s.LabelAllowlist, "trace")
 }
 
-func validateRecordRule(selector string, window Duration, cond RecordCondition, kind string) error {
+const maxRecordLabels = 12
+
+var reservedRecordLabels = map[string]struct{}{
+	"trace_id": {}, "span_id": {}, "user_id": {}, "message": {}, "body": {},
+}
+
+func validateRecordLabels(labels []string, kind string) error {
+	if len(labels) > maxRecordLabels {
+		return fmt.Errorf("alerting: %s rule allows at most %d labels, got %d", kind, maxRecordLabels, len(labels))
+	}
+	seen := map[string]struct{}{}
+	for _, label := range labels {
+		name := strings.TrimSpace(label)
+		if name == "" {
+			return fmt.Errorf("alerting: %s rule has an empty label name", kind)
+		}
+		if strings.ContainsAny(name, " \t\n") {
+			return fmt.Errorf("alerting: %s label %q must be a single token", kind, name)
+		}
+		if _, reserved := reservedRecordLabels[strings.ToLower(name)]; reserved {
+			return fmt.Errorf("alerting: %s label %q is reserved and cannot be promoted", kind, name)
+		}
+		if _, ok := seen[name]; ok {
+			return fmt.Errorf("alerting: %s label %q is duplicated", kind, name)
+		}
+		seen[name] = struct{}{}
+	}
+	return nil
+}
+
+func validateRecordRule(selector string, window Duration, cond RecordCondition, labels []string, kind string) error {
 	if strings.TrimSpace(selector) == "" {
 		return fmt.Errorf("alerting: %s rule requires a selector", kind)
 	}
@@ -117,7 +147,7 @@ func validateRecordRule(selector string, window Duration, cond RecordCondition, 
 			return fmt.Errorf("alerting: %s threshold must not be negative", kind)
 		}
 	}
-	return nil
+	return validateRecordLabels(labels, kind)
 }
 
 // CountQuerier counts matching log or trace records in a window.
