@@ -234,6 +234,7 @@ func main() {
 			BaseURL:       cfg.IncidentBaseURL,
 			Delivery:      cfg.DeliveryEnabled,
 			AsyncAnalysis: true,
+			Lifecycle:     statusLifecycleHook(cfg.StatusURL, cfg.StatusPage, cfg.StatusToken, nil),
 		}
 		incidentHandler = (&incident.API{
 			Store:              incidentStore,

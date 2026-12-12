@@ -378,3 +378,31 @@ func mustIncident(t *testing.T, f *fixture, id string) Incident {
 	}
 	return *incident
 }
+
+func TestLifecycleHookObservesOpenAndResolve(t *testing.T) {
+	f := newFixture(t)
+	var events []string
+	f.service.Lifecycle = func(_ context.Context, inc Incident, event string) {
+		events = append(events, event+":"+inc.ID)
+	}
+	f.seedSet(t, "doctor", "platform-critical")
+	f.seedAlert(t, "fp1", "CheckoutDown", "checkout", alerting.StatusFiring)
+	ctx := context.Background()
+	if err := f.service.ReconcileTenant(ctx, "default"); err != nil {
+		t.Fatal(err)
+	}
+	incidents, err := f.store.ListTenantIncidents(ctx, "default")
+	if err != nil || len(incidents) != 1 {
+		t.Fatalf("incidents=%v err=%v", incidents, err)
+	}
+	id := incidents[0].ID
+	if _, err := f.service.Mitigate(ctx, "default", "doctor", id, "alice", "drained", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.service.Resolve(ctx, "default", "doctor", id, "alice", "recovered"); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 2 || events[0] != "opened:"+id || events[1] != "resolved:"+id {
+		t.Fatalf("events = %v", events)
+	}
+}

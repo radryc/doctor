@@ -408,7 +408,11 @@ type SentinelConfig struct {
 	// UIBaseURL is the browser-facing Doctor origin (for example
 	// http://localhost:18080). Sentinels add doctor.*_url annotations to
 	// alerts so notifications link to logs, traces, and metrics.
-	UIBaseURL            string
+	UIBaseURL string
+	// StatusURL points at doctor-status for draft incident updates.
+	StatusURL            string
+	StatusToken          string
+	StatusPage           string
 	WebhookRequireHTTPS  bool
 	WebhookAllowPrivate  bool
 	WebhookAllowLoopback bool
@@ -500,6 +504,9 @@ func LoadSentinel(service string) SentinelConfig {
 		GuardianUIURL:        envString("DOCTOR_GUARDIAN_UI_URL", envString("DOCTOR_SENTINEL_GUARDIAN_URL", envString("DOCTOR_GUARDIAN_API_URL", ""))),
 		GuardianToken:        envString("DOCTOR_SENTINEL_GUARDIAN_TOKEN", envString("DOCTOR_GUARDIAN_TOKEN", "")),
 		GuardianPollInterval: envDuration("DOCTOR_SENTINEL_GUARDIAN_POLL_INTERVAL", 30*time.Second),
+		StatusURL:            envString("DOCTOR_SENTINEL_STATUS_URL", envString("DOCTOR_STATUS_URL", "")),
+		StatusToken:          envString("DOCTOR_SENTINEL_STATUS_TOKEN", envString("DOCTOR_STATUS_TOKEN", "")),
+		StatusPage:           envString("DOCTOR_SENTINEL_STATUS_PAGE", "public"),
 		ServiceToken:         envString("DOCTOR_SENTINEL_SERVICE_TOKEN", ""),
 		IdentityHMACSecret:   envString("DOCTOR_SENTINEL_IDENTITY_SECRET", ""),
 		AuthAllowAll:         envBool("DOCTOR_SENTINEL_AUTH_ALLOW_ALL", false),
