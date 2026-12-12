@@ -231,6 +231,33 @@ func (s *Store) GetObservation(ctx context.Context, tenant, page, component stri
 	return &obs, version, nil
 }
 
+// ListObservations returns every observation for a page.
+func (s *Store) ListObservations(ctx context.Context, tenant, page string) ([]Observation, error) {
+	entries, err := s.Files.ListDir(ctx, s.observationDir(tenant, page))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []Observation
+	for _, entry := range entries {
+		if entry.IsDir || !strings.HasSuffix(entry.Name, ".json") {
+			continue
+		}
+		data, err := s.Files.ReadFile(ctx, s.observationDir(tenant, page)+"/"+entry.Name)
+		if err != nil {
+			continue
+		}
+		var obs Observation
+		if json.Unmarshal(data, &obs) != nil {
+			continue
+		}
+		out = append(out, obs)
+	}
+	return out, nil
+}
+
 // PutObservation creates or replaces a component observation.
 func (s *Store) PutObservation(ctx context.Context, obs Observation, expected string) error {
 	if err := obs.Validate(); err != nil {

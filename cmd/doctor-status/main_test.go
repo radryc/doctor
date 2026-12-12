@@ -304,3 +304,43 @@ func TestObservationPrecedence(t *testing.T) {
 		t.Fatalf("unknown component = %d", rec.Code)
 	}
 }
+
+func TestReconcileAppliesHysteresis(t *testing.T) {
+	srv, store, now := statusTestServer(t)
+	page := status.Page{
+		ID: "hyst", Name: "Hysteresis", Tenant: "default", Visibility: "internal",
+		Components: []status.Component{{
+			ID: "api", Name: "API", DegradeAfter: "30s", RecoverAfter: "1m",
+			Sources: []status.Source{{Kind: "partition", Partition: "api", Mapping: map[string]status.State{"failing": status.StateMajorOutage}}},
+		}},
+	}
+	if err := store.PutPage(context.Background(), page, "absent"); err != nil {
+		t.Fatal(err)
+	}
+	operational := status.StateOperational
+	obs := status.Observation{
+		Tenant: "default", Page: "hyst", Component: "api",
+		PartitionState: "failing", State: &operational, Since: now.Add(-time.Hour),
+	}
+	if err := store.PutObservation(context.Background(), obs, "absent"); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.reconcileStatus(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	stored, _, _ := store.GetObservation(context.Background(), "default", "hyst", "api")
+	if stored.State == nil || *stored.State != status.StateOperational {
+		t.Fatalf("state before delay = %+v", stored)
+	}
+	if stored.Pending == nil || *stored.Pending != status.StateMajorOutage {
+		t.Fatalf("pending = %+v", stored.Pending)
+	}
+	srv.now = func() time.Time { return now.Add(40 * time.Second) }
+	if err := srv.reconcileStatus(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	stored, _, _ = store.GetObservation(context.Background(), "default", "hyst", "api")
+	if stored.State == nil || *stored.State != status.StateMajorOutage {
+		t.Fatalf("state after delay = %+v", stored)
+	}
+}

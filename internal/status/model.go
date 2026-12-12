@@ -98,6 +98,12 @@ type Observation struct {
 	PartitionState string    `json:"partitionState,omitempty" yaml:"partitionState,omitempty"`
 	Stale          bool      `json:"stale,omitempty" yaml:"stale,omitempty"`
 	UpdatedAt      time.Time `json:"updatedAt,omitempty" yaml:"updatedAt,omitempty"`
+	// Derived is the reconciled public state, persisted by the status
+	// reconciler so hysteresis survives restarts and replicas.
+	State        *State    `json:"state,omitempty" yaml:"state,omitempty"`
+	Since        time.Time `json:"since,omitempty" yaml:"since,omitempty"`
+	Pending      *State    `json:"pending,omitempty" yaml:"pending,omitempty"`
+	PendingSince time.Time `json:"pendingSince,omitempty" yaml:"pendingSince,omitempty"`
 }
 
 // Validate checks one observation.

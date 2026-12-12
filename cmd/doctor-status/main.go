@@ -97,6 +97,7 @@ func main() {
 		_ = httpServer.Shutdown(shutdownCtx)
 	}()
 
+	go srv.reconcileLoop(ctx)
 	log.Printf("doctor-status listening on %s (public=%v root=%s)", cfg.HTTPAddr, cfg.Public, cfg.StoreRoot)
 	if cfg.TLSCertFile != "" && cfg.TLSKeyFile != "" {
 		err = httpServer.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile)
@@ -385,6 +386,104 @@ func (s *server) handleFeed(w http.ResponseWriter, r *http.Request, name string)
 		return
 	}
 	_, _ = w.Write([]byte(body.String()))
+}
+
+func (s *server) reconcileLoop(ctx context.Context) {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for {
+		if err := s.reconcileStatus(ctx); err != nil {
+			log.Printf("status reconciliation failed: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// reconcileStatus applies precedence and hysteresis to every stored
+// observation and persists the derived state.
+func (s *server) reconcileStatus(ctx context.Context) error {
+	tenant := strings.TrimSpace(s.cfg.DefaultTenant)
+	if tenant == "" {
+		tenant = "default"
+	}
+	pages, err := s.store.ListPages(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	now := s.currentTime()
+	for _, page := range pages {
+		windows, _ := s.store.ListMaintenance(ctx, tenant, page.ID)
+		active := map[string]bool{}
+		for _, window := range windows {
+			if !window.Covers(now) {
+				continue
+			}
+			if len(window.Components) == 0 {
+				active["*"] = true
+				continue
+			}
+			for _, component := range window.Components {
+				active[component] = true
+			}
+		}
+		observations, err := s.store.ListObservations(ctx, tenant, page.ID)
+		if err != nil {
+			return err
+		}
+		stored := make(map[string]status.Observation, len(observations))
+		for _, obs := range observations {
+			stored[obs.Component] = obs
+		}
+		for _, component := range page.Components {
+			current := stored[component.ID]
+			obs := status.Observations{Maintenance: active["*"] || active[component.ID]}
+			obs.Incident = current.Incident
+			obs.SLOState = current.SLOState
+			obs.ProbeUp = current.ProbeUp
+			obs.PartitionState = current.PartitionState
+			obs.Stale = current.Stale
+			var prev *status.Observed
+			if current.State != nil {
+				prev = &status.Observed{State: *current.State, Since: current.Since, PendingSince: current.PendingSince}
+				if current.Pending != nil {
+					prev.Pending = *current.Pending
+				}
+			}
+			state, next := status.Derive(component, obs, prev, now)
+			unchanged := current.Component != "" && current.State != nil && *current.State == state &&
+				current.Since.Equal(next.Since) && current.PendingSince.Equal(next.PendingSince) &&
+				((current.Pending == nil) == (next.Pending == "")) &&
+				(current.Pending == nil || *current.Pending == next.Pending)
+			if unchanged {
+				continue
+			}
+			current.Tenant = tenant
+			current.Page = page.ID
+			current.Component = component.ID
+			current.State = &state
+			current.Since = next.Since
+			current.PendingSince = next.PendingSince
+			if next.Pending != "" {
+				pending := next.Pending
+				current.Pending = &pending
+			} else {
+				current.Pending = nil
+			}
+			if _, version, err := s.store.GetObservation(ctx, tenant, page.ID, component.ID); err == nil {
+				if version == "" {
+					version = "absent"
+				}
+				if err := s.store.PutObservation(ctx, current, version); err != nil {
+					log.Printf("status observation %s/%s: %v", page.ID, component.ID, err)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func (s *server) handleObservations(w http.ResponseWriter, r *http.Request, pageName string) {
