@@ -219,3 +219,29 @@ func TestMaintenanceWindowDerivesState(t *testing.T) {
 		t.Fatalf("active windows = %d, want 1", active)
 	}
 }
+
+func TestPageUpsert(t *testing.T) {
+	srv, _, _ := statusTestServer(t)
+	page := status.Page{
+		ID: "platform", Name: "Platform", Tenant: "default", Visibility: "internal",
+		Components: []status.Component{{ID: "api", Name: "API", Sources: []status.Source{{Kind: "partition", Partition: "api"}}}},
+	}
+	rec := statusRequest(t, srv, http.MethodPost, "/status/pages", page, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create page = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = statusRequest(t, srv, http.MethodGet, "/status/pages", nil, nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"platform"`) {
+		t.Fatalf("list pages = %d %s", rec.Code, rec.Body.String())
+	}
+	page.Name = "Platform v2"
+	rec = statusRequest(t, srv, http.MethodPost, "/status/pages", page, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("update page = %d %s", rec.Code, rec.Body.String())
+	}
+	invalid := status.Page{ID: "bad", Tenant: "default", Visibility: "internal"}
+	rec = statusRequest(t, srv, http.MethodPost, "/status/pages", invalid, nil)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid page = %d %s", rec.Code, rec.Body.String())
+	}
+}

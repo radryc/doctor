@@ -129,6 +129,7 @@ func (s *server) handler() http.Handler {
 	})
 	mux.Handle("/metrics", promhttp.Handler())
 	mux.HandleFunc("/status.json", s.handleAllPages)
+	mux.HandleFunc("/status/pages", s.handlePages)
 	mux.HandleFunc("/status/", s.handleStatusRoute)
 
 	verifiers := make([]authz.TokenVerifier, 0, 1)
@@ -224,6 +225,46 @@ func (s *server) handleStatusRoute(w http.ResponseWriter, r *http.Request) {
 		s.handleUpdateRoute(w, r, pageName, parts[2], parts[3:])
 	default:
 		http.NotFound(w, r)
+	}
+}
+
+func (s *server) handlePages(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		pages, err := s.store.ListPages(r.Context(), s.tenant(r))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"pages": pages})
+	case http.MethodPost:
+		var page status.Page
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&page); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+		if strings.TrimSpace(page.Tenant) == "" {
+			page.Tenant = s.tenant(r)
+		}
+		if err := page.Validate(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		existing, version, err := s.store.GetPage(r.Context(), page.Tenant, page.ID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if existing == nil {
+			version = "absent"
+		}
+		if err := s.store.PutPage(r.Context(), page, version); err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		writeJSONStatus(w, http.StatusCreated, s.view(r.Context(), &page))
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
