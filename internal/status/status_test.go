@@ -2,10 +2,12 @@ package status
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/radryc/doctor/internal/alerting"
+	doctorstore "github.com/radryc/doctor/internal/store"
 )
 
 func testComponent() Component {
@@ -188,5 +190,36 @@ func TestMaintenanceCovers(t *testing.T) {
 	var nilWindow *Maintenance
 	if nilWindow.Covers(now) {
 		t.Fatal("nil window should not cover")
+	}
+}
+
+type noVersionStore struct {
+	*alerting.MemoryStore
+}
+
+func (noVersionStore) ListVersions(context.Context, string, string) ([]doctorstore.FileVersion, error) {
+	return nil, errors.New("versions unavailable")
+}
+
+func TestGetPageToleratesVersionListingFailure(t *testing.T) {
+	base := alerting.NewMemoryStore()
+	store := NewStore(noVersionStore{base}, "tok", "")
+	page := Page{
+		ID: "public", Name: "Public", Tenant: "default", Visibility: "internal",
+		Components: []Component{{ID: "api", Name: "API", Sources: []Source{{Kind: "partition", Partition: "api"}}}},
+	}
+	ctx := context.Background()
+	if err := store.PutPage(ctx, page, "absent"); err != nil {
+		t.Fatal(err)
+	}
+	got, version, err := store.GetPage(ctx, "default", "public")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != "public" {
+		t.Fatalf("page = %+v", got)
+	}
+	if version != "absent" {
+		t.Fatalf("version = %q, want degraded fallback", version)
 	}
 }

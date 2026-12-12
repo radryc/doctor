@@ -94,10 +94,6 @@ func (s *Store) ListPages(ctx context.Context, tenant string) ([]Page, error) {
 // GetPage loads one page and its version token.
 func (s *Store) GetPage(ctx context.Context, tenant, page string) (*Page, string, error) {
 	path := s.pagePath(tenant, page)
-	version := s.latestVersion(ctx, path)
-	if version == "absent" {
-		return nil, "absent", nil
-	}
 	data, err := s.Files.ReadFile(ctx, path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -110,6 +106,13 @@ func (s *Store) GetPage(ctx context.Context, tenant, page string) (*Page, string
 		return nil, "", fmt.Errorf("status: decode page: %w", err)
 	}
 	p.Normalize()
+	// Version listing can be unavailable in degraded MonoFS windows. The
+	// document itself is authoritative for existence; fall back to the
+	// create token so an update can still be written.
+	version := s.latestVersion(ctx, path)
+	if strings.TrimSpace(version) == "" {
+		version = "absent"
+	}
 	return &p, version, nil
 }
 

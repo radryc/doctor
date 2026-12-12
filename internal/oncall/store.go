@@ -103,10 +103,6 @@ func (s *Store) ListSchedules(ctx context.Context, tenant, partition string) ([]
 // returns (nil, "absent", nil).
 func (s *Store) GetSchedule(ctx context.Context, tenant, partition, id string) (*Schedule, string, error) {
 	path := s.schedulePath(tenant, partition, id)
-	version := s.latestVersion(ctx, path)
-	if version == "absent" {
-		return nil, "absent", nil
-	}
 	data, err := s.Files.ReadFile(ctx, path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -119,6 +115,10 @@ func (s *Store) GetSchedule(ctx context.Context, tenant, partition, id string) (
 		return nil, "", fmt.Errorf("oncall: decode schedule: %w", err)
 	}
 	sched.Normalize()
+	version := s.latestVersion(ctx, path)
+	if strings.TrimSpace(version) == "" {
+		version = "absent"
+	}
 	return &sched, version, nil
 }
 
@@ -195,10 +195,6 @@ func (s *Store) ListOverrides(ctx context.Context, tenant, partition string) ([]
 // GetOverride loads one override and its version token.
 func (s *Store) GetOverride(ctx context.Context, tenant, partition, id string) (*Override, string, error) {
 	path := s.overridePath(tenant, partition, id)
-	version := s.latestVersion(ctx, path)
-	if version == "absent" {
-		return nil, "absent", nil
-	}
 	data, err := s.Files.ReadFile(ctx, path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -211,6 +207,10 @@ func (s *Store) GetOverride(ctx context.Context, tenant, partition, id string) (
 		return nil, "", fmt.Errorf("oncall: decode override: %w", err)
 	}
 	ov.Normalize()
+	version := s.latestVersion(ctx, path)
+	if strings.TrimSpace(version) == "" {
+		version = "absent"
+	}
 	return &ov, version, nil
 }
 
@@ -305,10 +305,6 @@ func (s *Store) GetPolicy(ctx context.Context, tenant, partition, id string) (*E
 // GetEscalation loads one escalation policy and its version token.
 func (s *Store) GetEscalation(ctx context.Context, tenant, partition, id string) (*EscalationPolicy, string, error) {
 	path := s.escalationPath(tenant, partition, id)
-	version := s.latestVersion(ctx, path)
-	if version == "absent" {
-		return nil, "absent", nil
-	}
 	data, err := s.Files.ReadFile(ctx, path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -321,6 +317,10 @@ func (s *Store) GetEscalation(ctx context.Context, tenant, partition, id string)
 		return nil, "", fmt.Errorf("oncall: decode escalation: %w", err)
 	}
 	policy.Normalize()
+	version := s.latestVersion(ctx, path)
+	if strings.TrimSpace(version) == "" {
+		version = "absent"
+	}
 	return &policy, version, nil
 }
 
