@@ -128,8 +128,17 @@ func TestCostRightsize(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := realMain([]string{"rightsize", "--usage", usage, "--format", "json"}, &out, &errOut); code != 0 {
+	proposalDir := filepath.Join(dir, "proposals")
+	if code := realMain([]string{"rightsize", "--usage", usage, "--format", "json", "--proposal-dir", proposalDir}, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%s", code, errOut.String())
+	}
+	proposals, err := os.ReadDir(proposalDir)
+	if err != nil || len(proposals) != 1 {
+		t.Fatalf("proposals=%v err=%v", proposals, err)
+	}
+	data, _ := os.ReadFile(filepath.Join(proposalDir, proposals[0].Name()))
+	if !strings.Contains(string(data), "kind: ChangeProposal") || !strings.Contains(string(data), "approval: required") {
+		t.Fatalf("proposal = %s", data)
 	}
 	if !strings.Contains(out.String(), `"workload":"api"`) || !strings.Contains(out.String(), `"monthlySavingsUsd"`) {
 		t.Fatalf("out=%s", out.String())

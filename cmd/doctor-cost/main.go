@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -235,6 +236,7 @@ func rightsizeCommand(args []string, stdout, stderr io.Writer) int {
 	cpuPrice := flags.Float64("cpu-price", 0.03, "blended USD per CPU core hour")
 	memPrice := flags.Float64("mem-price", 0.004, "blended USD per GiB hour")
 	format := flags.String("format", "table", "json|table")
+	proposalDir := flags.String("proposal-dir", "", "write Guardian change proposals (YAML) here")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -253,6 +255,24 @@ func rightsizeCommand(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	suggestions := cost.SuggestRightsize(usages, cost.NodePrice{CPUCoreHour: *cpuPrice, MemGiBHour: *memPrice})
+	if *proposalDir != "" {
+		if err := os.MkdirAll(*proposalDir, 0o755); err != nil {
+			fmt.Fprintf(stderr, "create proposal dir: %v\n", err)
+			return 1
+		}
+		for _, proposal := range cost.BuildProposals(suggestions, time.Now().UTC()) {
+			data, err := yaml.Marshal(proposal)
+			if err != nil {
+				fmt.Fprintf(stderr, "encode proposal: %v\n", err)
+				return 1
+			}
+			path := filepath.Join(*proposalDir, proposal.Metadata.Name+".yaml")
+			if err := os.WriteFile(path, data, 0o644); err != nil {
+				fmt.Fprintf(stderr, "write proposal: %v\n", err)
+				return 1
+			}
+		}
+	}
 	if strings.EqualFold(*format, "json") {
 		_ = json.NewEncoder(stdout).Encode(map[string]any{"suggestions": suggestions})
 		return 0
