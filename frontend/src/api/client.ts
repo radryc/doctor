@@ -672,7 +672,14 @@ export const api = {
 
   getRejectedMetrics: (tenant: string, limit = 50) =>
     fetchJSON<{
-      rejected: { tenant: string; metric: string; reason: string; at: string }[];
+      rejected: {
+        tenant: string;
+        metric: string;
+        reason: string;
+        count: number;
+        firstSeen: string;
+        lastSeen: string;
+      }[];
     }>(`/v1/access/metrics/rejected?tenant=${encodeURIComponent(tenant)}&limit=${limit}`),
 
   getProfileServices: (partition?: string) =>

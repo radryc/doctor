@@ -133,21 +133,40 @@ func (s *ProfileStore) List(ctx context.Context, tenant, partition, service, typ
 // Services returns the distinct services seen for a tenant/partition.
 func (s *ProfileStore) Services(ctx context.Context, tenant, partition string) ([]string, error) {
 	root := fmt.Sprintf("%s/%s", s.Root, safeSegment(tenant))
+	seen := map[string]struct{}{}
+	addServices := func(dir string) {
+		entries, err := s.Files.ListDir(ctx, dir)
+		if err != nil {
+			return
+		}
+		for _, entry := range entries {
+			if entry.IsDir {
+				seen[entry.Name] = struct{}{}
+			}
+		}
+	}
 	if strings.TrimSpace(partition) != "" {
-		root += "/" + safeSegment(partition)
-	}
-	entries, err := s.Files.ListDir(ctx, root)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
+		addServices(root + "/" + safeSegment(partition))
+	} else {
+		// Layout is <tenant>/<partition>/<service>/<date>. Without a partition
+		// filter, descend one level so the picker lists services, not
+		// partition names.
+		partitions, err := s.Files.ListDir(ctx, root)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil, nil
+			}
+			return nil, err
 		}
-		return nil, err
-	}
-	var out []string
-	for _, entry := range entries {
-		if entry.IsDir {
-			out = append(out, entry.Name)
+		for _, entry := range partitions {
+			if entry.IsDir {
+				addServices(root + "/" + entry.Name)
+			}
 		}
+	}
+	out := make([]string, 0, len(seen))
+	for name := range seen {
+		out = append(out, name)
 	}
 	sort.Strings(out)
 	return out, nil

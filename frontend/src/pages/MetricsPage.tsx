@@ -431,7 +431,7 @@ export default function MetricsPage() {
       .catch(() => setMetricsPreview(null));
   }, [tenant]);
   const [rejectedMetrics, setRejectedMetrics] = useState<
-    { tenant: string; metric: string; reason: string; at: string }[]
+    { tenant: string; metric: string; reason: string; count: number; firstSeen: string; lastSeen: string }[]
   >([]);
   useEffect(() => {
     api.getRejectedMetrics(tenant)
@@ -1369,28 +1369,38 @@ export default function MetricsPage() {
         <section className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
           <h3 className="text-sm font-semibold text-amber-200">Rejected series (missing guardian_partition)</h3>
           <p className="mt-1 text-xs text-amber-200/70">
-            These metric records were dropped at ingest while labels are backfilled. They are never stored or queryable.
+            These metric records were dropped at ingest because their OTLP resource has no
+            <code className="mx-1 rounded bg-amber-500/10 px-1">guardian.partition</code>
+            (or <code className="mx-1 rounded bg-amber-500/10 px-1">guardian_partition</code>)
+            attribute. Fix the producer, not this table: k8s-top reads the pod&apos;s
+            <code className="mx-1 rounded bg-amber-500/10 px-1">guardian.partition</code>
+            label; custom exporters must attach the same resource attribute. Rows aggregate by
+            tenant/metric, so one noisy producer counts once.
           </p>
-          <table className="mt-3 w-full text-[12px]">
-            <thead>
-              <tr className="text-left text-[10px] uppercase tracking-wide text-amber-200/60">
-                <th className="px-2 py-1">Metric</th>
-                <th className="px-2 py-1">Tenant</th>
-                <th className="px-2 py-1">Reason</th>
-                <th className="px-2 py-1">At</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rejectedMetrics.slice(0, 50).map((row, index) => (
-                <tr key={`${row.metric}-${row.at}-${index}`} className="border-t border-amber-500/10 text-amber-100/80">
-                  <td className="px-2 py-1 font-mono">{row.metric}</td>
-                  <td className="px-2 py-1">{row.tenant}</td>
-                  <td className="px-2 py-1">{row.reason}</td>
-                  <td className="px-2 py-1">{new Date(row.at).toLocaleString()}</td>
+          <div className="mt-3 max-h-56 overflow-auto">
+            <table className="w-full text-[12px]">
+              <thead className="sticky top-0 bg-amber-500/10">
+                <tr className="text-left text-[10px] uppercase tracking-wide text-amber-200/60">
+                  <th className="px-2 py-1">Metric</th>
+                  <th className="px-2 py-1">Tenant</th>
+                  <th className="px-2 py-1">Reason</th>
+                  <th className="px-2 py-1">Count</th>
+                  <th className="px-2 py-1">Last seen</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rejectedMetrics.map((row) => (
+                  <tr key={`${row.tenant}-${row.metric}-${row.reason}`} className="border-t border-amber-500/10 text-amber-100/80">
+                    <td className="px-2 py-1 font-mono">{row.metric}</td>
+                    <td className="px-2 py-1">{row.tenant}</td>
+                    <td className="px-2 py-1">{row.reason}</td>
+                    <td className="px-2 py-1">{row.count}</td>
+                    <td className="px-2 py-1">{new Date(row.lastSeen).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </div>
