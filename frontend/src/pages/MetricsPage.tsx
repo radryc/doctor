@@ -446,6 +446,34 @@ export default function MetricsPage() {
       .then((result) => setRejectedMetrics(result.rejected ?? []))
       .catch(() => setRejectedMetrics([]));
   }, [tenant]);
+  const [rejectedOpen, setRejectedOpen] = useState(() => {
+    try {
+      return localStorage.getItem("strata.metrics.rejectedOpen") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const toggleRejected = () => {
+    setRejectedOpen((open) => {
+      try {
+        localStorage.setItem("strata.metrics.rejectedOpen", String(!open));
+      } catch {
+        // storage can be disabled; the toggle still works for this session
+      }
+      return !open;
+    });
+  };
+  const rejectedSummary = useMemo(() => {
+    let records = 0;
+    let accepted = 0;
+    let rejected = 0;
+    for (const row of rejectedMetrics) {
+      records += row.count;
+      if (row.mode === "rejected") rejected += 1;
+      else accepted += 1;
+    }
+    return { records, accepted, rejected };
+  }, [rejectedMetrics]);
   const [metricFilter, setMetricFilter] = useState("");
   const [metricSearch, setMetricSearch] = useState("");
   const [metricSource, setMetricSource] = useState<MetricSource>(() =>
@@ -1374,8 +1402,28 @@ export default function MetricsPage() {
         </div>
       </div>
       {rejectedMetrics.length > 0 && (
-        <section className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
-          <h3 className="text-sm font-semibold text-amber-200">Unscoped / rejected series (missing guardian_partition)</h3>
+        <section className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left"
+            aria-expanded={rejectedOpen}
+            onClick={toggleRejected}
+          >
+            <span className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-amber-200">Unscoped / rejected series</span>
+              <span className="text-[10px] text-amber-200/70">
+                {rejectedMetrics.length} producer{rejectedMetrics.length === 1 ? "" : "s"} ·{" "}
+                {rejectedSummary.records.toLocaleString()} records
+                {rejectedSummary.rejected > 0 && ` · ${rejectedSummary.rejected} rejected`}
+                {rejectedSummary.accepted > 0 && ` · ${rejectedSummary.accepted} accepted`}
+              </span>
+            </span>
+            <span className="shrink-0 text-[10px] font-medium text-amber-200/80">
+              {rejectedOpen ? "Hide" : "Show"}
+            </span>
+          </button>
+          {rejectedOpen && (
+          <div className="px-4 pb-4">
           <p className="mt-1 text-xs text-amber-200/70">
             These metric records have no <code className="mx-1 rounded bg-amber-500/10 px-1">guardian.partition</code>
             (or <code className="mx-1 rounded bg-amber-500/10 px-1">guardian_partition</code>)
@@ -1387,14 +1435,14 @@ export default function MetricsPage() {
           </p>
           <div className="mt-3 max-h-56 overflow-auto">
             <table className="w-full text-[12px]">
-              <thead className="sticky top-0 bg-amber-500/10">
-                <tr className="text-left text-[10px] uppercase tracking-wide text-amber-200/60">
-                  <th className="px-2 py-1">Metric</th>
-                  <th className="px-2 py-1">Tenant</th>
-                  <th className="px-2 py-1">Reason</th>
-                  <th className="px-2 py-1">Mode</th>
-                  <th className="px-2 py-1">Count</th>
-                  <th className="px-2 py-1">Last seen</th>
+              <thead className="sticky top-0 z-10 bg-slate-950">
+                <tr className="border-b border-amber-500/20 text-left text-[10px] uppercase tracking-wide text-amber-200/60">
+                  <th className="bg-slate-950 px-2 py-1">Metric</th>
+                  <th className="bg-slate-950 px-2 py-1">Tenant</th>
+                  <th className="bg-slate-950 px-2 py-1">Reason</th>
+                  <th className="bg-slate-950 px-2 py-1">Mode</th>
+                  <th className="bg-slate-950 px-2 py-1">Count</th>
+                  <th className="bg-slate-950 px-2 py-1">Last seen</th>
                 </tr>
               </thead>
               <tbody>
@@ -1415,6 +1463,8 @@ export default function MetricsPage() {
               </tbody>
             </table>
           </div>
+          </div>
+          )}
         </section>
       )}
     </div>
