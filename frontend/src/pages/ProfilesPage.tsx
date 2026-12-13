@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, Flame, RefreshCw } from "lucide-react";
 import { api } from "../api/client";
+import FlameGraph, { type FlameRow } from "../components/profiles/FlameGraph";
 
 interface ProfileRecord {
   id: string;
@@ -98,15 +99,13 @@ export default function ProfilesPage() {
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load flame graph"));
   }, [selected, baseline]);
 
-  const rows = useMemo(
+  const rows = useMemo<FlameRow[]>(
     () =>
       diff
-        ? diff.map((row) => ({ stack: row.stack, value: row.delta }))
-        : stacks.map((row) => ({ stack: row.stack, value: row.value })),
+        ? diff.map((row) => ({ stack: row.stack, current: row.current, baseline: row.baseline, delta: row.delta }))
+        : stacks.map((row) => ({ stack: row.stack, value: row.value, current: row.value })),
     [diff, stacks]
   );
-
-  const max = useMemo(() => Math.max(1, ...rows.map((row) => Math.abs(row.value))), [rows]);
 
   return (
     <div className="page">
@@ -219,32 +218,9 @@ export default function ProfilesPage() {
             )}
           </div>
           <div className="space-y-1 p-4">
-            {rows.slice(0, 40).map((row) => {
-              const stack = row.stack;
-              const depth = Math.max(0, stack.split(";").length - 1);
-              const value = row.value;
-              const width = `${Math.max(1, (Math.abs(value) / max) * 100)}%`;
-              const color = diff
-                ? value > 0
-                  ? "bg-rose-500/40"
-                  : "bg-emerald-500/40"
-                : "bg-sky-500/30";
-              const label = stack.split(";").pop() ?? stack;
-              return (
-                <div
-                  key={stack + value}
-                  className="group relative h-5 w-full rounded bg-slate-950/50"
-                  title={`${stack} · ${value}`}
-                >
-                  <div className={`h-5 rounded ${color}`} style={{ width }}>
-                    <span className="truncate px-2 text-[10px] leading-5 text-slate-100" style={{ paddingLeft: 8 + depth * 10 }}>
-                      {label} · {value}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-            {rows.length === 0 && (
+            {rows.length > 0 ? (
+              <FlameGraph rows={rows} diff={Boolean(diff)} />
+            ) : (
               <div className="text-xs text-slate-500">
                 {selected ? "No samples in this profile." : "Select a profile to render the flame graph."}
               </div>
