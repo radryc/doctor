@@ -2,18 +2,24 @@ package ingest
 
 import (
 	"sort"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/radryc/doctor/internal/segment"
 )
 
 // RejectedMetric is one aggregated metric rejection. Rejections are keyed by
 // tenant+metric+reason so a scraping producer cannot flood the view with
 // thousands of identical rows.
 type RejectedMetric struct {
-	Tenant    string    `json:"tenant"`
-	Partition string    `json:"partition,omitempty"`
-	Metric    string    `json:"metric"`
-	Reason    string    `json:"reason"`
+	Tenant    string `json:"tenant"`
+	Partition string `json:"partition,omitempty"`
+	Metric    string `json:"metric"`
+	Reason    string `json:"reason"`
+	// Mode is "rejected" when the record was dropped, or "accepted" when the
+	// deployment is in the permissive mode but the producer is still unscoped.
+	Mode      string    `json:"mode"`
 	Count     int64     `json:"count"`
 	FirstSeen time.Time `json:"firstSeen"`
 	LastSeen  time.Time `json:"lastSeen"`
@@ -28,7 +34,11 @@ type rejectedRing struct {
 var rejectedMetrics = &rejectedRing{items: map[string]*RejectedMetric{}, max: 200}
 
 func rejectedKey(item RejectedMetric) string {
-	return item.Tenant + "|" + item.Metric + "|" + item.Reason
+	mode := item.Mode
+	if mode == "" {
+		mode = "rejected"
+	}
+	return item.Tenant + "|" + item.Metric + "|" + item.Reason + "|" + mode
 }
 
 func recordRejectedMetrics(records []RejectedMetric) {
@@ -41,6 +51,9 @@ func recordRejectedMetrics(records []RejectedMetric) {
 	for _, record := range records {
 		if record.Count <= 0 {
 			record.Count = 1
+		}
+		if record.Mode == "" {
+			record.Mode = "rejected"
 		}
 		if record.FirstSeen.IsZero() {
 			record.FirstSeen = now
@@ -68,6 +81,23 @@ func recordRejectedMetrics(records []RejectedMetric) {
 		copy := record
 		rejectedMetrics.items[key] = &copy
 	}
+}
+
+// unscopedMetricRejections snapshots the metric names in records that have no
+// guardian_partition. mode is "rejected" when they were dropped or "accepted"
+// when the deployment is permissive but the producer still needs fixing.
+func unscopedMetricRejections(records []segment.MetricPointRecord, mode, reason string) []RejectedMetric {
+	out := make([]RejectedMetric, 0)
+	for _, record := range records {
+		if strings.TrimSpace(record.Partition) != "" {
+			continue
+		}
+		out = append(out, RejectedMetric{
+			Tenant: record.Tenant, Metric: record.MetricName,
+			Reason: reason, Mode: mode,
+		})
+	}
+	return out
 }
 
 // RecentRejectedMetrics returns aggregated rejections, newest first.

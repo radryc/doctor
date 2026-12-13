@@ -256,16 +256,13 @@ func (s *Service) ingestMetrics(ctx context.Context, tenant string, req *colmetr
 		kept, rejected := filterUnscopedMetrics(records)
 		if len(rejected) > 0 {
 			recordUnscopedMetricsRejected(ctx, len(rejected))
-			recent := make([]RejectedMetric, 0, len(rejected))
-			for _, record := range rejected {
-				recent = append(recent, RejectedMetric{
-					Tenant: record.Tenant, Metric: record.MetricName,
-					Reason: "missing guardian_partition",
-				})
-			}
-			recordRejectedMetrics(recent)
+			recordRejectedMetrics(unscopedMetricRejections(rejected, "rejected", "missing guardian_partition"))
 		}
 		records = kept
+	} else if len(records) > 0 {
+		// Permissive mode still surfaces unscoped producers so the operator
+		// can fix the label before enforcement is turned on.
+		recordRejectedMetrics(unscopedMetricRejections(records, "accepted", "missing guardian_partition (accepted)"))
 	}
 	if err := s.checkIngestQuota(ctx, tenant, "metrics", metricPartitionCounts(records), records); err != nil {
 		return err

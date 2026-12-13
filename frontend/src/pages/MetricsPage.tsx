@@ -431,7 +431,15 @@ export default function MetricsPage() {
       .catch(() => setMetricsPreview(null));
   }, [tenant]);
   const [rejectedMetrics, setRejectedMetrics] = useState<
-    { tenant: string; metric: string; reason: string; count: number; firstSeen: string; lastSeen: string }[]
+    {
+      tenant: string;
+      metric: string;
+      reason: string;
+      mode: "rejected" | "accepted";
+      count: number;
+      firstSeen: string;
+      lastSeen: string;
+    }[]
   >([]);
   useEffect(() => {
     api.getRejectedMetrics(tenant)
@@ -1367,15 +1375,15 @@ export default function MetricsPage() {
       </div>
       {rejectedMetrics.length > 0 && (
         <section className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
-          <h3 className="text-sm font-semibold text-amber-200">Rejected series (missing guardian_partition)</h3>
+          <h3 className="text-sm font-semibold text-amber-200">Unscoped / rejected series (missing guardian_partition)</h3>
           <p className="mt-1 text-xs text-amber-200/70">
-            These metric records were dropped at ingest because their OTLP resource has no
-            <code className="mx-1 rounded bg-amber-500/10 px-1">guardian.partition</code>
+            These metric records have no <code className="mx-1 rounded bg-amber-500/10 px-1">guardian.partition</code>
             (or <code className="mx-1 rounded bg-amber-500/10 px-1">guardian_partition</code>)
-            attribute. Fix the producer, not this table: k8s-top reads the pod&apos;s
+            OTLP resource attribute. <strong>accepted</strong> rows are stored (permissive
+            mode) but cannot be scoped by the metrics ACL; <strong>rejected</strong> rows were
+            dropped. Fix the producer, not this table: k8s-top reads the pod&apos;s
             <code className="mx-1 rounded bg-amber-500/10 px-1">guardian.partition</code>
-            label; custom exporters must attach the same resource attribute. Rows aggregate by
-            tenant/metric, so one noisy producer counts once.
+            label; custom exporters must attach the same resource attribute.
           </p>
           <div className="mt-3 max-h-56 overflow-auto">
             <table className="w-full text-[12px]">
@@ -1384,6 +1392,7 @@ export default function MetricsPage() {
                   <th className="px-2 py-1">Metric</th>
                   <th className="px-2 py-1">Tenant</th>
                   <th className="px-2 py-1">Reason</th>
+                  <th className="px-2 py-1">Mode</th>
                   <th className="px-2 py-1">Count</th>
                   <th className="px-2 py-1">Last seen</th>
                 </tr>
@@ -1394,6 +1403,11 @@ export default function MetricsPage() {
                     <td className="px-2 py-1 font-mono">{row.metric}</td>
                     <td className="px-2 py-1">{row.tenant}</td>
                     <td className="px-2 py-1">{row.reason}</td>
+                    <td className="px-2 py-1">
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] ${row.mode === "rejected" ? "bg-rose-500/20 text-rose-200" : "bg-amber-500/20 text-amber-200"}`}>
+                        {row.mode}
+                      </span>
+                    </td>
                     <td className="px-2 py-1">{row.count}</td>
                     <td className="px-2 py-1">{new Date(row.lastSeen).toLocaleString()}</td>
                   </tr>

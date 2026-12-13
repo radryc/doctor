@@ -676,6 +676,7 @@ export const api = {
         tenant: string;
         metric: string;
         reason: string;
+        mode: "rejected" | "accepted";
         count: number;
         firstSeen: string;
         lastSeen: string;
