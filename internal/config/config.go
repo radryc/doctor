@@ -210,6 +210,7 @@ type QueryConfig struct {
 	RUMAllowedOrigins      []string
 	RUMRatePerMinute       int
 	RUMStoreRoot           string
+	RUMRetentionDays       int
 	AWSBackendToken        string
 	GCPEnabled             bool
 	GCPBackendURL          string
@@ -818,6 +819,7 @@ func LoadQuery(service string) QueryConfig {
 		RUMAllowedOrigins:      envCSV("DOCTOR_RUM_ALLOWED_ORIGINS", nil),
 		RUMRatePerMinute:       int(envInt64("DOCTOR_RUM_RATE_PER_MINUTE", 600)),
 		RUMStoreRoot:           envString("DOCTOR_RUM_STORE_ROOT", "doctor/v1/rum"),
+		RUMRetentionDays:       int(envInt64("DOCTOR_RUM_RETENTION_DAYS", 30)),
 		AWSBackendURL:          envString("DOCTOR_AWS_BACKEND_URL", ""),
 		AWSBackendToken:        envString("DOCTOR_AWS_BACKEND_TOKEN", ""),
 		GCPEnabled:             envBool("DOCTOR_GCP_ENABLED", true),

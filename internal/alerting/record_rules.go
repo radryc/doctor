@@ -85,8 +85,15 @@ func (s *Service) evaluateRecordRule(ctx context.Context, group RuleGroup, rule 
 	for key, val := range rule.Annotations {
 		annotations[key] = renderRecordTemplate(val, value, labels, group)
 	}
-	if _, ok := annotations["log_view"]; !ok {
-		annotations["log_view"] = recordLogURL(group, rule)
+	switch rule.KindOrDefault() {
+	case KindLog:
+		if _, ok := annotations["log_view"]; !ok {
+			annotations["log_view"] = recordLogURL(group, rule)
+		}
+	case KindTrace:
+		if _, ok := annotations["trace_view"]; !ok {
+			annotations["trace_view"] = recordTraceURL(group, rule)
+		}
 	}
 
 	status := StatusFiring
@@ -172,8 +179,15 @@ func (s *Service) applyRecordNoData(ctx context.Context, group RuleGroup, rule A
 		annotations[key] = renderRecordTemplate(val, 0, labels, group)
 	}
 	annotations["reason"] = "No data for the rule selector"
-	if rule.Log != nil {
-		annotations["log_view"] = recordLogURL(group, rule)
+	switch rule.KindOrDefault() {
+	case KindLog:
+		if rule.Log != nil {
+			annotations["log_view"] = recordLogURL(group, rule)
+		}
+	case KindTrace:
+		if rule.Trace != nil {
+			annotations["trace_view"] = recordTraceURL(group, rule)
+		}
 	}
 	alert := Alert{
 		Fingerprint: Fingerprint("sentinel", group.Tenant, group.Partition, labels),
@@ -227,4 +241,17 @@ func recordLogURL(group RuleGroup, rule AlertRule) string {
 		query.Set("q", selector)
 	}
 	return "/logs?" + query.Encode()
+}
+
+func recordTraceURL(group RuleGroup, rule AlertRule) string {
+	queryText := ""
+	if rule.Trace != nil {
+		queryText = rule.Trace.Query
+	}
+	query := url.Values{}
+	query.Set("partition", group.Partition)
+	if strings.TrimSpace(queryText) != "" {
+		query.Set("q", queryText)
+	}
+	return "/traces?" + query.Encode()
 }

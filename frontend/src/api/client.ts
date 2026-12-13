@@ -670,6 +670,53 @@ export const api = {
       };
     }>("/v1/rum/summary"),
 
+  getRejectedMetrics: (tenant: string, limit = 50) =>
+    fetchJSON<{
+      rejected: { tenant: string; metric: string; reason: string; at: string }[];
+    }>(`/v1/access/metrics/rejected?tenant=${encodeURIComponent(tenant)}&limit=${limit}`),
+
+  getProfileServices: (partition?: string) =>
+    fetchJSON<{ services: string[] }>(
+      `/v1/profiles/services${partition ? `?partition=${encodeURIComponent(partition)}` : ""}`
+    ),
+
+  getProfileSummary: (partition?: string) =>
+    fetchJSON<{
+      summary: { service: string; type: string; partition?: string; date: string; count: number; bytes: number }[];
+    }>(`/v1/profiles/summary${partition ? `?partition=${encodeURIComponent(partition)}` : ""}`),
+
+  getProfileQuery: (params: { partition?: string; service?: string; type?: string; from?: string; to?: string }) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+    return fetchJSON<{
+      profiles: {
+        id: string;
+        partition?: string;
+        bytes: number;
+        createdAt: string;
+        meta: { service: string; type: string; at: string; pod?: string; version?: string };
+      }[];
+    }>(`/v1/profiles/query?${query.toString()}`);
+  },
+
+  getProfileFlamegraph: (id: string, top = 200) =>
+    fetchJSON<{ id: string; total: number; stacks: { stack: string; value: number }[] }>(
+      `/v1/profiles/flamegraph?id=${encodeURIComponent(id)}&format=json&top=${top}`
+    ),
+
+  getProfileDiff: (id: string, diff: string, top = 200) =>
+    fetchJSON<{
+      currentId: string;
+      baselineId: string;
+      currentTotal: number;
+      baselineTotal: number;
+      stacks: { stack: string; current: number; baseline: number; delta: number }[];
+    }>(
+      `/v1/profiles/flamegraph?id=${encodeURIComponent(id)}&diff=${encodeURIComponent(diff)}&top=${top}`
+    ),
+
+  profileRawUrl: (id: string) => `/v1/profiles/flamegraph?id=${encodeURIComponent(id)}`,
+
   getBackupCatalog: () =>
     fetchJSON<{
       catalog: { component: string; rpo: number; rto: number; method: string; cadence: string }[];

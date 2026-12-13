@@ -266,7 +266,7 @@ func (q *doctorPromQuerier) LabelValues(ctx context.Context, name string, _ *pro
 					set[value] = struct{}{}
 				}
 			}
-			return sortedStrings(set), nil, nil
+			return capLabelValues(sortedStrings(set)), nil, nil
 		}
 	}
 
@@ -288,7 +288,19 @@ func (q *doctorPromQuerier) LabelValues(ctx context.Context, name string, _ *pro
 		out = append(out, value)
 	}
 	sort.Strings(out)
-	return out, nil, nil
+	return capLabelValues(out), nil, nil
+}
+
+// maxLabelValues bounds /api/v1/label/<name>/values. A high-cardinality label
+// (pod name, trace id) must not turn a picker request into an unbounded
+// response; the cap is enforced after sorting so the result is deterministic.
+const maxLabelValues = 1000
+
+func capLabelValues(values []string) []string {
+	if len(values) <= maxLabelValues {
+		return values
+	}
+	return values[:maxLabelValues]
 }
 
 // discoverLabelValues uses the backend's manifest-backed label discovery, which

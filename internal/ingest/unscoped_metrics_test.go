@@ -30,8 +30,8 @@ func TestFilterUnscopedMetrics(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			kept, rejected := filterUnscopedMetrics(tc.in)
-			if len(kept) != tc.wantKept || rejected != tc.wantRejected {
-				t.Fatalf("kept=%d rejected=%d, want kept=%d rejected=%d", len(kept), rejected, tc.wantKept, tc.wantRejected)
+			if len(kept) != tc.wantKept || len(rejected) != tc.wantRejected {
+				t.Fatalf("kept=%d rejected=%d, want kept=%d rejected=%d", len(kept), len(rejected), tc.wantKept, tc.wantRejected)
 			}
 			for i, want := range tc.wantPartition {
 				if kept[i].Partition != want {

@@ -430,6 +430,14 @@ export default function MetricsPage() {
       .then(setMetricsPreview)
       .catch(() => setMetricsPreview(null));
   }, [tenant]);
+  const [rejectedMetrics, setRejectedMetrics] = useState<
+    { tenant: string; metric: string; reason: string; at: string }[]
+  >([]);
+  useEffect(() => {
+    api.getRejectedMetrics(tenant)
+      .then((result) => setRejectedMetrics(result.rejected ?? []))
+      .catch(() => setRejectedMetrics([]));
+  }, [tenant]);
   const [metricFilter, setMetricFilter] = useState("");
   const [metricSearch, setMetricSearch] = useState("");
   const [metricSource, setMetricSource] = useState<MetricSource>(() =>
@@ -1357,6 +1365,34 @@ export default function MetricsPage() {
           </section>
         </div>
       </div>
+      {rejectedMetrics.length > 0 && (
+        <section className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
+          <h3 className="text-sm font-semibold text-amber-200">Rejected series (missing guardian_partition)</h3>
+          <p className="mt-1 text-xs text-amber-200/70">
+            These metric records were dropped at ingest while labels are backfilled. They are never stored or queryable.
+          </p>
+          <table className="mt-3 w-full text-[12px]">
+            <thead>
+              <tr className="text-left text-[10px] uppercase tracking-wide text-amber-200/60">
+                <th className="px-2 py-1">Metric</th>
+                <th className="px-2 py-1">Tenant</th>
+                <th className="px-2 py-1">Reason</th>
+                <th className="px-2 py-1">At</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rejectedMetrics.slice(0, 50).map((row, index) => (
+                <tr key={`${row.metric}-${row.at}-${index}`} className="border-t border-amber-500/10 text-amber-100/80">
+                  <td className="px-2 py-1 font-mono">{row.metric}</td>
+                  <td className="px-2 py-1">{row.tenant}</td>
+                  <td className="px-2 py-1">{row.reason}</td>
+                  <td className="px-2 py-1">{new Date(row.at).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
   );
 }

@@ -151,6 +151,34 @@ func TestRecordRuleAnnotationTemplates(t *testing.T) {
 	}
 }
 
+func TestTraceRuleAnnotationLink(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")
+	svc := &Service{Store: store, DefaultTenant: "default", CountQuerier: &fakeCountQuerier{traces: 12}, Now: func() time.Time {
+		return time.Unix(1700000000, 0).UTC()
+	}}
+	group := RuleGroup{Name: "traces", Tenant: "default", Partition: "api", Rules: []AlertRule{{
+		Kind:  string(KindTrace),
+		Alert: "SlowTraces",
+		Trace: &TraceRuleSpec{
+			Query:     `{ service.name = "api" }`,
+			Condition: RecordCondition{Type: CondCount, Operator: ">", Threshold: 5},
+		},
+	}}}
+	results := svc.EvaluateRuleGroup(ctx, group)
+	if len(results) != 1 || results[0].Error != "" {
+		t.Fatalf("results = %+v", results)
+	}
+	alerts, _ := store.ListAlerts(ctx, "default", "api")
+	if len(alerts) != 1 {
+		t.Fatalf("alerts = %+v", alerts)
+	}
+	link := alerts[0].Annotations["trace_view"]
+	if !strings.HasPrefix(link, "/traces?") || !strings.Contains(link, "partition=api") {
+		t.Fatalf("trace_view = %q", link)
+	}
+}
+
 func TestRecordRuleNoData(t *testing.T) {
 	ctx := context.Background()
 	store := NewStore(NewMemoryStore(), "token", "/doctor/v1/alerts")

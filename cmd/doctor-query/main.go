@@ -158,7 +158,9 @@ func main() {
 		svc.SetCostStore(costpkg.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/cost"))
 		svc.SetProfileStore(appobs.NewProfileStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/profiles"))
 		if cfg.RUMEnabled {
-			svc.SetRUM(rum.NewStore(sharedFS, cfg.MonoFSFileToken, cfg.RUMStoreRoot), rum.Policy{AllowedOrigins: cfg.RUMAllowedOrigins}, rum.NewLimiter(cfg.RUMRatePerMinute, time.Minute))
+			rumStore := rum.NewStore(sharedFS, cfg.MonoFSFileToken, cfg.RUMStoreRoot)
+			rumStore.RetentionDays = cfg.RUMRetentionDays
+			svc.SetRUM(rumStore, rum.Policy{AllowedOrigins: cfg.RUMAllowedOrigins}, rum.NewLimiter(cfg.RUMRatePerMinute, time.Minute))
 		}
 		go svc.CostMetricsLoop(ctx)
 	}

@@ -153,6 +153,69 @@ func (s *ProfileStore) Services(ctx context.Context, tenant, partition string) (
 	return out, nil
 }
 
+// ProfileSummary is the columnar aggregate used by the profiles overview.
+type ProfileSummary struct {
+	Service   string `json:"service"`
+	Type      string `json:"type"`
+	Partition string `json:"partition,omitempty"`
+	Date      string `json:"date"`
+	Count     int    `json:"count"`
+	Bytes     int64  `json:"bytes"`
+}
+
+// Summary aggregates profile metadata into service/type/day buckets without
+// loading pprof bytes, which is the columnar shape the UI needs for trends.
+func (s *ProfileStore) Summary(ctx context.Context, tenant, partition string, from, to time.Time) ([]ProfileSummary, error) {
+	root := fmt.Sprintf("%s/%s", s.Root, safeSegment(tenant))
+	if strings.TrimSpace(partition) != "" {
+		root += "/" + safeSegment(partition)
+	}
+	index := map[string]*ProfileSummary{}
+	err := s.walk(ctx, root, 4, func(path string, data []byte) {
+		if !strings.HasSuffix(path, ".json") {
+			return
+		}
+		var rec ProfileRecord
+		if json.Unmarshal(data, &rec) != nil {
+			return
+		}
+		if !from.IsZero() && rec.Meta.At.Before(from) {
+			return
+		}
+		if !to.IsZero() && rec.Meta.At.After(to) {
+			return
+		}
+		key := rec.Partition + "|" + rec.Meta.Service + "|" + rec.Meta.Type + "|" + rec.Meta.At.UTC().Format("2006-01-02")
+		row, ok := index[key]
+		if !ok {
+			row = &ProfileSummary{
+				Service: rec.Meta.Service, Type: rec.Meta.Type, Partition: rec.Partition,
+				Date: rec.Meta.At.UTC().Format("2006-01-02"),
+			}
+			index[key] = row
+		}
+		row.Count++
+		row.Bytes += int64(rec.Bytes)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ProfileSummary, 0, len(index))
+	for _, row := range index {
+		out = append(out, *row)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Date != out[j].Date {
+			return out[i].Date > out[j].Date
+		}
+		if out[i].Service != out[j].Service {
+			return out[i].Service < out[j].Service
+		}
+		return out[i].Type < out[j].Type
+	})
+	return out, nil
+}
+
 // Chunk returns the stored pprof bytes for a record.
 func (s *ProfileStore) Chunk(ctx context.Context, rec ProfileRecord) ([]byte, error) {
 	dir := s.dir(rec.Tenant, rec.Partition, rec.Meta.Service, rec.Meta.At)

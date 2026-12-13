@@ -1003,6 +1003,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/v2/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/services/discover", s.handleServiceDiscovery)
 	mux.HandleFunc("/v1/services/suggest", s.handleServiceSuggest)
+	mux.HandleFunc("/v1/access/metrics/rejected", s.handleRejectedMetrics)
 	mux.HandleFunc("/v1/rum/ingest", s.handleRUMIngest)
 	mux.HandleFunc("/v1/rum/summary", s.handleRUMSummary)
 	mux.HandleFunc("/rum.js", s.handleRUMSDK)
