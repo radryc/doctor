@@ -44,6 +44,8 @@ func (s *Service) handleProfilesRouter(w http.ResponseWriter, r *http.Request) {
 	switch strings.Trim(strings.TrimPrefix(r.URL.Path, "/v1/profiles/"), "/") {
 	case "ingest":
 		s.handleProfileIngest(w, r)
+	case "otlp":
+		s.handleProfileOTLP(w, r)
 	case "services":
 		s.handleProfileServices(w, r)
 	case "query":

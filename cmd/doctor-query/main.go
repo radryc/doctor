@@ -176,11 +176,17 @@ func main() {
 		MetricsEnforce: strings.EqualFold(strings.TrimSpace(cfg.MetricsACL), "enforce"),
 		Logger:         log.Default(),
 	})
+	metricsEnforce := strings.EqualFold(strings.TrimSpace(cfg.MetricsACL), "enforce")
 	if policyGate != nil {
 		go policyGate.Run(ctx)
 		svc.SetPolicyGate(policyGate)
 		log.Printf("access policy enabled (url=%q file=%q enforce=%v metrics=%q)",
 			cfg.AccessPolicyURL, cfg.AccessPolicyFile, policyGate.Enforced(), cfg.MetricsACL)
+	} else if metricsEnforce {
+		// Enforce without a policy source: there is no grant to evaluate, so
+		// the legacy "everything is visible" path is closed.
+		svc.SetMetricsDenyAll(true)
+		log.Printf("metrics ACL enforce without a policy source: denying all metrics reads")
 	}
 
 	federationTokens, tokenSource := buildFederationTokenResolver(cfg, sharedFS)
