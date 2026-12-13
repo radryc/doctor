@@ -358,10 +358,12 @@ func main() {
 		go provider.Run(ctx)
 		quotaEngine = quota.NewEngine(provider, cfg.Quota.Replicas, log.Default())
 		svc.SetQuota(provider, quotaEngine)
-		svc.SetIngestUsage(cfg.IngestURL, cfg.IngestToken)
 		log.Printf("query quota enabled (policy=%q replicas=%d enforce=%v observe-first=%v ingest=%q)",
 			cfg.Quota.PolicyURL, cfg.Quota.Replicas, cfg.Quota.Enforce, !cfg.Quota.Enforce, cfg.IngestURL)
 	}
+	// The rejected-series view and quota usage both read ingest state; wire it
+	// even when quotas are disabled.
+	svc.SetIngestUsage(cfg.IngestURL, cfg.IngestToken)
 	// Request-level quota and policy gates run inside auth so identity is
 	// available; record-level policy filtering lives in the backend decorator.
 	// Quota is wrapped first so a policy denial is evaluated before admitting
