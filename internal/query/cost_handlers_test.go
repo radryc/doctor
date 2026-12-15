@@ -61,6 +61,10 @@ func costRequest(t *testing.T, svc *Service, path string) map[string]any {
 
 func TestCostSummaryAndBreakdown(t *testing.T) {
 	svc := costTestService()
+	rates := costRequest(t, svc, "/v1/cost/rates")
+	if rates["rates"] == nil {
+		t.Fatalf("rates response missing rates: %+v", rates)
+	}
 	summary := costRequest(t, svc, "/v1/cost/summary")
 	if summary["total"] != 15.0 || summary["allocated"] != 15.0 || summary["coverage"] != 1.0 {
 		t.Fatalf("summary = %+v", summary)

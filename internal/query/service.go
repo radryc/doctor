@@ -89,6 +89,9 @@ type Service struct {
 	quotaProvider          *quota.Provider
 	auditLogPath           string
 	auditReader            AuditReader
+	atlasEventsMu          sync.RWMutex
+	atlasEvents            []map[string]any
+	atlasEventSeq          int64
 	displayProfiles        *doctorDisplay.Service
 	ingestURL              string
 	ingestToken            string
@@ -1024,6 +1027,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/v1/proxy/endpoints", s.handleProxyEndpoints)
 	mux.HandleFunc("/v1/guardian/topology", s.handleGuardianTopology)
 	mux.HandleFunc("/v1/guardian/events", s.handleGuardianEvents)
+	mux.HandleFunc("/v1/atlas/events", s.handleAtlasEvents)
 	mux.HandleFunc("/v1/guardian/health", s.handleGuardianHealth)
 	mux.HandleFunc("/v1/guardian/overview", s.handleGuardianOverview)
 	mux.HandleFunc("/v1/guardian/probes", s.handleGuardianProbes)

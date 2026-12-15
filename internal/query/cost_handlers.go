@@ -117,6 +117,23 @@ func (s *Service) handleCostRouter(w http.ResponseWriter, r *http.Request) {
 			"total": coverage.Total, "allocated": coverage.Allocated,
 			"untagged": coverage.Untagged, "ratio": coverage.Ratio,
 		})
+	case "rates":
+		now := time.Now().UTC()
+		rates := cost.EffectiveRates(rows, rules, now)
+		type rateView struct {
+			cost.EffectiveRate
+			Fresh bool `json:"fresh"`
+			Stale bool `json:"stale"`
+		}
+		views := make(map[string]rateView, len(rates))
+		for pool, rate := range rates {
+			fresh := rate.Fresh(now, cost.DoctorRateMaxAge)
+			views[pool] = rateView{EffectiveRate: rate, Fresh: fresh, Stale: !fresh}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"tenant": tenant, "generatedAt": now, "maxAgeSeconds": int(cost.DoctorRateMaxAge.Seconds()),
+			"rates": views,
+		})
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown cost endpoint"})
 	}
