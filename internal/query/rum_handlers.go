@@ -1,10 +1,15 @@
 package query
 
 import (
+	"context"
 	"encoding/json"
+	"log"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/radryc/doctor/internal/appobs"
 	"github.com/radryc/doctor/internal/rum"
 	"github.com/radryc/monofs/pkg/authz"
 )
@@ -63,7 +68,58 @@ func (s *Service) handleRUMIngest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
+	// Browser error events also feed the grouped error-issue store so the
+	// Errors UI has deduplicated issues with occurrence counts and status.
+	if observer, ok := s.errorStore.(interface {
+		Observe(context.Context, string, string, string, string, []appobs.Frame, time.Time) (appobs.Issue, error)
+	}); ok {
+		for _, event := range req.Events {
+			if event.Type != rum.EventError || strings.TrimSpace(event.Partition) == "" || strings.TrimSpace(event.Message) == "" {
+				continue
+			}
+			at := event.Timestamp
+			if at.IsZero() {
+				at = time.Now().UTC()
+			}
+			if _, err := observer.Observe(r.Context(), tenant, event.Partition, "web", event.Message, rumStackFrames(event.Stack), at); err != nil {
+				log.Printf("rum: observe error issue failed: %v", err)
+			}
+		}
+	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "id": id})
+}
+
+// rumStackFrames parses a browser stack trace in the common
+// "at function (file:line:col)" or "at file:line:col" forms.
+func rumStackFrames(stack string) []appobs.Frame {
+	var frames []appobs.Frame
+	for _, raw := range strings.Split(strings.TrimSpace(stack), "\n") {
+		line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "at "))
+		if line == "" || line == "at" {
+			continue
+		}
+		frame := appobs.Frame{}
+		if open := strings.Index(line, " ("); open > 0 && strings.HasSuffix(line, ")") {
+			frame.Function = strings.TrimSpace(line[:open])
+			line = strings.TrimSpace(line[open+2 : len(line)-1])
+		}
+		if colon := strings.LastIndex(line, ":"); colon > 0 {
+			if n, err := strconv.Atoi(line[colon+1:]); err == nil {
+				frame.Line = n
+				line = line[:colon]
+				if colon2 := strings.LastIndex(line, ":"); colon2 > 0 {
+					if _, err := strconv.Atoi(line[colon2+1:]); err == nil {
+						line = line[:colon2]
+					}
+				}
+			}
+		}
+		frame.File = line
+		if frame.File != "" || frame.Function != "" {
+			frames = append(frames, frame)
+		}
+	}
+	return frames
 }
 
 func (s *Service) handleRUMSummary(w http.ResponseWriter, r *http.Request) {
