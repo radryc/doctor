@@ -223,3 +223,34 @@ func TestHandleMetricsAccessPreview(t *testing.T) {
 		t.Fatalf("observe preview = %#v", resp)
 	}
 }
+
+func TestRequireMetricsACLDeniesLegacyPath(t *testing.T) {
+	svc := &Service{metricsDenyAll: true}
+	called := false
+	handler := svc.requireMetricsACL(func(http.ResponseWriter, *http.Request) { called = true })
+	rec := httptest.NewRecorder()
+	handler(rec, httptest.NewRequest(http.MethodGet, "/api/v1/query", nil))
+	if rec.Code != http.StatusForbidden || called {
+		t.Fatalf("code=%d called=%v", rec.Code, called)
+	}
+
+	svc.metricsDenyAll = false
+	rec = httptest.NewRecorder()
+	handler(rec, httptest.NewRequest(http.MethodGet, "/api/v1/query", nil))
+	if rec.Code != http.StatusOK && rec.Code != http.StatusNoContent || !called {
+		t.Fatalf("code=%d called=%v", rec.Code, called)
+	}
+}
+
+func TestMetricsAccessPreviewDenyAll(t *testing.T) {
+	svc := &Service{metricsDenyAll: true}
+	rec := httptest.NewRecorder()
+	svc.handleMetricsAccessPreview(rec, httptest.NewRequest(http.MethodGet, "/v1/access/metrics/preview", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `"enforced":true`) || !strings.Contains(body, `"restricted":true`) {
+		t.Fatalf("body=%s", body)
+	}
+}

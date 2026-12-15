@@ -44,6 +44,10 @@ func realMain(args []string, stdout, stderr io.Writer) int {
 		return forecastCommand(args[1:], stdout, stderr)
 	case "rightsize":
 		return rightsizeCommand(args[1:], stdout, stderr)
+	case "anomaly":
+		return anomalyCommand(args[1:], stdout, stderr)
+	case "merge":
+		return mergeCommand(args[1:], stdout, stderr)
 	case "publish":
 		return publishCommand(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
@@ -65,6 +69,9 @@ func usage(w io.Writer) {
   doctor-cost budget --rows rows.json --rules rules.yaml --budgets budgets.yaml [--format json|table]
   doctor-cost forecast --rows rows.json [--format json|table]
   doctor-cost rightsize --usage usage.json [--cpu-price 0.03] [--mem-price 0.004] [--format json|table]
+  doctor-cost anomaly --rows rows.json [--z 3] [--min-days 3]
+      [--suppress 2026-12-01..2026-12-03,...] [--sentinel-url URL] [--format json|table]
+  doctor-cost merge --file rows-a.json --file rows-b.json [--out merged.json]
   doctor-cost publish --rows rows.json --period 2026-12-01 --url http://doctor-query:18080 [--tenant default] [--token T]
 `)
 }
@@ -226,6 +233,149 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 	if *out != "-" {
 		fmt.Fprintf(stdout, "exported %d rows to %s\n", len(allocated), *out)
 	}
+	return 0
+}
+
+type stringList []string
+
+func (s *stringList) String() string { return strings.Join(*s, ",") }
+
+func (s *stringList) Set(value string) error {
+	*s = append(*s, value)
+	return nil
+}
+
+func loadRowsFile(path string) ([]cost.Row, error) {
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return nil, err
+	}
+	var rows []cost.Row
+	if err := json.Unmarshal(data, &rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func anomalyCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("anomaly", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	rowsPath := flags.String("rows", "", "normalized rows JSON (required)")
+	z := flags.Float64("z", 3, "robust z-score threshold")
+	minDays := flags.Int("min-days", 3, "minimum same-weekday samples")
+	suppress := flags.String("suppress", "", "comma-separated date ranges to ignore (deploys, experiments)")
+	format := flags.String("format", "table", "table|json")
+	sentinelURL := flags.String("sentinel-url", "", "doctor-sentinel base URL; posts an Alertmanager alert per anomaly")
+	token := flags.String("token", os.Getenv("DOCTOR_SENTINEL_TOKEN"), "bearer token for doctor-sentinel")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *rowsPath == "" {
+		fmt.Fprintln(stderr, "--rows is required")
+		return 2
+	}
+	rows, err := loadRowsFile(*rowsPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "load rows: %v\n", err)
+		return 1
+	}
+	ranges, err := cost.ParseSuppressRanges(*suppress)
+	if err != nil {
+		fmt.Fprintf(stderr, "%v\n", err)
+		return 2
+	}
+	anomalies, err := cost.DetectAnomalies(rows, cost.AnomalyOptions{Z: *z, MinDays: *minDays, Suppress: ranges})
+	if err != nil {
+		fmt.Fprintf(stderr, "detect anomalies: %v\n", err)
+		return 1
+	}
+	if strings.EqualFold(*format, "json") {
+		_ = json.NewEncoder(stdout).Encode(map[string]any{"anomalies": anomalies, "count": len(anomalies)})
+	} else {
+		for _, anomaly := range anomalies {
+			fmt.Fprintf(stdout, "%-12s %-9s amount=%.2f expected=%.2f z=%.2f\n",
+				anomaly.Date, anomaly.Weekday, anomaly.Amount, anomaly.Expected, anomaly.Z)
+		}
+		if len(anomalies) == 0 {
+			fmt.Fprintln(stdout, "no cost anomalies")
+		}
+	}
+	if strings.TrimSpace(*sentinelURL) != "" {
+		for _, anomaly := range anomalies {
+			alert := []map[string]any{{
+				"labels": map[string]string{
+					"alertname": "CostAnomaly", "severity": "warning",
+					"tenant": "default", "partition": "__cost__",
+				},
+				"annotations": map[string]string{
+					"summary":     fmt.Sprintf("cost anomaly on %s", anomaly.Date),
+					"description": fmt.Sprintf("spend %.2f vs usual %.2f for %s (z=%.2f)", anomaly.Amount, anomaly.Expected, anomaly.Weekday, anomaly.Z),
+				},
+				"startsAt": time.Now().UTC().Format(time.RFC3339),
+			}}
+			body, _ := json.Marshal(alert)
+			req, err := http.NewRequest(http.MethodPost, strings.TrimRight(*sentinelURL, "/")+"/api/v2/alerts", bytes.NewReader(body))
+			if err != nil {
+				fmt.Fprintf(stderr, "alert request: %v\n", err)
+				return 1
+			}
+			req.Header.Set("Content-Type", "application/json")
+			if *token != "" {
+				req.Header.Set("Authorization", "Bearer "+*token)
+			}
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				fmt.Fprintf(stderr, "post alert: %v\n", err)
+				return 1
+			}
+			_ = resp.Body.Close()
+			if resp.StatusCode >= 300 {
+				fmt.Fprintf(stderr, "post alert: HTTP %d\n", resp.StatusCode)
+				return 1
+			}
+		}
+	}
+	return 0
+}
+
+func mergeCommand(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("merge", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	var files stringList
+	flags.Var(&files, "file", "normalized rows JSON file (repeatable; one per account)")
+	out := flags.String("out", "", "output file (default stdout)")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if len(files) == 0 {
+		fmt.Fprintln(stderr, "--file is required")
+		return 2
+	}
+	var merged []cost.Row
+	for _, file := range files {
+		rows, err := loadRowsFile(file)
+		if err != nil {
+			fmt.Fprintf(stderr, "load %s: %v\n", file, err)
+			return 1
+		}
+		merged = append(merged, rows...)
+	}
+	sort.SliceStable(merged, func(i, j int) bool { return merged[i].UsageStart.Before(merged[j].UsageStart) })
+	data, err := json.MarshalIndent(merged, "", "  ")
+	if err != nil {
+		fmt.Fprintf(stderr, "encode rows: %v\n", err)
+		return 1
+	}
+	data = append(data, '\n')
+	if strings.TrimSpace(*out) == "" {
+		_, _ = stdout.Write(data)
+		return 0
+	}
+	if err := os.WriteFile(*out, data, 0o600); err != nil {
+		fmt.Fprintf(stderr, "write rows: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "merged %d rows from %d accounts into %s\n", len(merged), len(files), *out)
 	return 0
 }
 

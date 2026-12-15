@@ -13,15 +13,15 @@ import (
 //
 // It returns the records that may be stored and the number that were dropped.
 // The input slice is not mutated.
-func filterUnscopedMetrics(records []segment.MetricPointRecord) ([]segment.MetricPointRecord, int) {
+func filterUnscopedMetrics(records []segment.MetricPointRecord) ([]segment.MetricPointRecord, []segment.MetricPointRecord) {
 	if len(records) == 0 {
-		return records, 0
+		return records, nil
 	}
 	kept := make([]segment.MetricPointRecord, 0, len(records))
-	rejected := 0
+	rejected := make([]segment.MetricPointRecord, 0)
 	for _, record := range records {
 		if strings.TrimSpace(record.Partition) == "" {
-			rejected++
+			rejected = append(rejected, record)
 			continue
 		}
 		kept = append(kept, record)

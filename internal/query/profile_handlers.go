@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ type ProfileStore interface {
 	Put(ctx context.Context, rec appobs.ProfileRecord, chunk []byte) error
 	List(ctx context.Context, tenant, partition, service, typ string, from, to time.Time) ([]appobs.ProfileRecord, error)
 	Services(ctx context.Context, tenant, partition string) ([]string, error)
+	Summary(ctx context.Context, tenant, partition string, from, to time.Time) ([]appobs.ProfileSummary, error)
 	Chunk(ctx context.Context, rec appobs.ProfileRecord) ([]byte, error)
 }
 
@@ -42,10 +44,14 @@ func (s *Service) handleProfilesRouter(w http.ResponseWriter, r *http.Request) {
 	switch strings.Trim(strings.TrimPrefix(r.URL.Path, "/v1/profiles/"), "/") {
 	case "ingest":
 		s.handleProfileIngest(w, r)
+	case "otlp":
+		s.handleProfileOTLP(w, r)
 	case "services":
 		s.handleProfileServices(w, r)
 	case "query":
 		s.handleProfileQuery(w, r)
+	case "summary":
+		s.handleProfileSummary(w, r)
 	case "flamegraph":
 		s.handleProfileFlamegraph(w, r)
 	default:
@@ -108,6 +114,24 @@ func (s *Service) handleProfileServices(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"services": services})
 }
 
+func (s *Service) handleProfileSummary(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	from, to := costRange(r)
+	rows, err := s.profileStore.Summary(r.Context(), s.tenantFromRequest(r),
+		strings.TrimSpace(requestParam(r, "partition")), from, to)
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+	if rows == nil {
+		rows = []appobs.ProfileSummary{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"summary": rows})
+}
+
 func (s *Service) handleProfileQuery(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
@@ -146,20 +170,68 @@ func (s *Service) handleProfileFlamegraph(w http.ResponseWriter, r *http.Request
 		writeInternalError(w, r, err)
 		return
 	}
+	byID := map[string]appobs.ProfileRecord{}
 	for _, rec := range records {
-		if rec.ID != id {
-			continue
+		byID[rec.ID] = rec
+	}
+	rec, ok := byID[id]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "profile not found"})
+		return
+	}
+	top := 0
+	if raw := strings.TrimSpace(requestParam(r, "top")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			top = parsed
 		}
+	}
+	diffID := strings.TrimSpace(requestParam(r, "diff"))
+	if diffID != "" {
+		base, ok := byID[diffID]
+		if !ok {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "baseline profile not found"})
+			return
+		}
+		currentChunk, err := s.profileStore.Chunk(r.Context(), rec)
+		if err != nil {
+			writeInternalError(w, r, err)
+			return
+		}
+		baseChunk, err := s.profileStore.Chunk(r.Context(), base)
+		if err != nil {
+			writeInternalError(w, r, err)
+			return
+		}
+		diff, err := appobs.DiffFlamegraphs(currentChunk, baseChunk, top)
+		if err != nil {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+			return
+		}
+		diff.CurrentID, diff.BaselineID = rec.ID, base.ID
+		writeJSON(w, http.StatusOK, diff)
+		return
+	}
+	if strings.EqualFold(strings.TrimSpace(requestParam(r, "format")), "json") {
 		chunk, err := s.profileStore.Chunk(r.Context(), rec)
 		if err != nil {
 			writeInternalError(w, r, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Disposition", "attachment; filename="+id+".pprof")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(chunk)
+		stacks, total, err := appobs.ParseFlamegraph(chunk, top)
+		if err != nil {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"id": rec.ID, "total": total, "stacks": stacks})
 		return
 	}
-	writeJSON(w, http.StatusNotFound, map[string]string{"error": "profile not found"})
+	chunk, err := s.profileStore.Chunk(r.Context(), rec)
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", "attachment; filename="+id+".pprof")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(chunk)
 }

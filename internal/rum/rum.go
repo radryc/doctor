@@ -22,9 +22,10 @@ import (
 type EventType string
 
 const (
-	EventPage   EventType = "page"
-	EventVital  EventType = "vital"
-	EventError  EventType = "error"
+	EventPage     EventType = "page"
+	EventVital    EventType = "vital"
+	EventError    EventType = "error"
+	EventResource EventType = "resource"
 )
 
 // Event is one browser signal. Request bodies and user identifiers are never
@@ -32,6 +33,7 @@ const (
 type Event struct {
 	Type        EventType `json:"type"`
 	SessionID   string    `json:"sessionId,omitempty"`
+	Partition   string    `json:"partition,omitempty"`
 	URL         string    `json:"url,omitempty"`
 	Name        string    `json:"name,omitempty"`
 	Value       float64   `json:"value,omitempty"`
@@ -53,6 +55,7 @@ const (
 // anything resembling a user identifier.
 func (e *Event) Sanitize() {
 	e.SessionID = truncate(e.SessionID, maxSessionLength)
+	e.Partition = truncate(e.Partition, 128)
 	e.URL = stripURL(e.URL)
 	e.Message = truncate(e.Message, maxMessageLength)
 	e.Stack = truncate(e.Stack, maxStackLength)
@@ -147,6 +150,13 @@ type Store struct {
 	Token     string
 	Root      string
 	Principal string
+	// RetentionDays prunes day directories older than this after ingest.
+	// Zero keeps everything.
+	RetentionDays int
+
+	mu          sync.Mutex
+	lastPrune   time.Time
+	lastPruneOK bool
 }
 
 // NewStore builds a RUM store rooted at root (default /doctor/v1/rum).
@@ -160,11 +170,11 @@ func NewStore(files alerting.FileStore, token, root string) *Store {
 
 // Batch is one submitted event batch.
 type Batch struct {
-	Version   int       `json:"version"`
-	ID        string    `json:"id"`
-	Tenant    string    `json:"tenant"`
+	Version    int       `json:"version"`
+	ID         string    `json:"id"`
+	Tenant     string    `json:"tenant"`
 	ReceivedAt time.Time `json:"receivedAt"`
-	Events    []Event   `json:"events"`
+	Events     []Event   `json:"events"`
 }
 
 // Put stores a batch after sanitizing every event.
@@ -197,7 +207,56 @@ func (s *Store) Put(ctx context.Context, tenant string, events []Event) (string,
 	if err != nil {
 		return "", err
 	}
+	s.prune(ctx, tenant, now)
 	return id, nil
+}
+
+// prune removes whole day directories beyond RetentionDays. It runs at most
+// once an hour per store so ingest stays cheap.
+func (s *Store) prune(ctx context.Context, tenant string, now time.Time) {
+	if s.RetentionDays <= 0 {
+		return
+	}
+	s.mu.Lock()
+	if !s.lastPrune.IsZero() && now.Sub(s.lastPrune) < time.Hour {
+		s.mu.Unlock()
+		return
+	}
+	s.lastPrune = now
+	s.mu.Unlock()
+
+	dir := fmt.Sprintf("%s/%s", s.Root, safe(tenant))
+	entries, err := s.Files.ListDir(ctx, dir)
+	if err != nil {
+		return
+	}
+	cutoff := now.UTC().AddDate(0, 0, -s.RetentionDays)
+	var deletes []doctorstore.PathDelete
+	for _, day := range entries {
+		if !day.IsDir {
+			continue
+		}
+		parsed, err := time.Parse("2006-01-02", day.Name)
+		if err != nil || !parsed.Before(cutoff) {
+			continue
+		}
+		files, err := s.Files.ListDir(ctx, dir+"/"+day.Name)
+		if err != nil {
+			continue
+		}
+		for _, file := range files {
+			if file.IsDir {
+				continue
+			}
+			deletes = append(deletes, doctorstore.PathDelete{LogicalPath: dir + "/" + day.Name + "/" + file.Name})
+		}
+	}
+	if len(deletes) == 0 {
+		return
+	}
+	_, _ = s.Files.DeletePaths(ctx, s.Token, deletes, doctorstore.MutationContext{
+		PrincipalID: s.Principal, Reason: "rum retention",
+	})
 }
 
 // List returns events in a window for a tenant.
@@ -259,11 +318,12 @@ func safe(value string) string {
 
 // Summary aggregates RUM events for a window.
 type Summary struct {
-	PageViews  int                `json:"pageViews"`
-	ErrorCount int                `json:"errorCount"`
-	ErrorRate  float64            `json:"errorRate"`
-	Vitals     map[string]Vitals  `json:"vitals"`
-	TopPages   []PageCount        `json:"topPages"`
+	PageViews     int               `json:"pageViews"`
+	ErrorCount    int               `json:"errorCount"`
+	ErrorRate     float64           `json:"errorRate"`
+	ResourceCount int               `json:"resourceCount"`
+	Vitals        map[string]Vitals `json:"vitals"`
+	TopPages      []PageCount       `json:"topPages"`
 }
 
 // Vitals is the percentile summary for one web vital.
@@ -292,6 +352,8 @@ func Summarize(events []Event) Summary {
 			pages[event.URL]++
 		case EventError:
 			summary.ErrorCount++
+		case EventResource:
+			summary.ResourceCount++
 		case EventVital:
 			values[event.Name] = append(values[event.Name], event.Value)
 		}

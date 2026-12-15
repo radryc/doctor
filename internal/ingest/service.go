@@ -160,7 +160,24 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/v1/metrics", s.handleHTTPMetrics)
 	mux.HandleFunc("/v1/guardian/events", s.handleGuardianEvents)
 	mux.HandleFunc("/v1/quota/usage", s.handleQuotaUsage)
+	mux.HandleFunc("/v1/ingest/metrics/rejected", s.handleRejectedMetrics)
 	return auditlog.MutationMiddleware("doctor-ingest", "/v1/guardian/events")(mux)
+}
+
+func (s *Service) handleRejectedMetrics(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	limit := 50
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"rejected": RecentRejectedMetrics(strings.TrimSpace(r.URL.Query().Get("tenant")), limit),
+	})
 }
 
 func (s *Service) handleQuotaUsage(w http.ResponseWriter, _ *http.Request) {
@@ -237,10 +254,15 @@ func (s *Service) ingestMetrics(ctx context.Context, tenant string, req *colmetr
 	records := otlp.FlattenMetrics(req, tenant, s.privacy)
 	if !s.allowUnscopedMetrics {
 		kept, rejected := filterUnscopedMetrics(records)
-		if rejected > 0 {
-			recordUnscopedMetricsRejected(ctx, rejected)
+		if len(rejected) > 0 {
+			recordUnscopedMetricsRejected(ctx, len(rejected))
+			recordRejectedMetrics(unscopedMetricRejections(rejected, "rejected", "missing guardian_partition"))
 		}
 		records = kept
+	} else if len(records) > 0 {
+		// Permissive mode still surfaces unscoped producers so the operator
+		// can fix the label before enforcement is turned on.
+		recordRejectedMetrics(unscopedMetricRejections(records, "accepted", "missing guardian_partition (accepted)"))
 	}
 	if err := s.checkIngestQuota(ctx, tenant, "metrics", metricPartitionCounts(records), records); err != nil {
 		return err

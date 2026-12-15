@@ -70,6 +70,7 @@ export default function SLOsPage() {
   const [tab, setTab] = useState<TabKey>("slos");
   const [tenant, setTenant] = useState(config.default_tenant || "default");
   const [partition, setPartition] = useState(config.default_partition || "");
+  const [partitions, setPartitions] = useState<string[]>([]);
   const [slos, setSlos] = useState<SLOView[]>([]);
   const [suggestions, setSuggestions] = useState<SLOSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -79,18 +80,61 @@ export default function SLOsPage() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<SLO | null>(null);
 
-  const partitions = useMemo(
-    () => config.accessible_partitions ?? [],
-    [config.accessible_partitions]
-  );
+  // Populate the partition picker from the same sources as the other
+  // explorer pages (Alerts, Metrics, Logs): Guardian owns the catalog and
+  // telemetry may know about a few extra partitions. For unrestricted
+  // identities /v1/ui/config omits accessible_partitions, so the local
+  // config list alone would leave only the manual text fallback.
+  useEffect(() => {
+    if (!loaded) return;
+    let cancelled = false;
+    api
+      .guardianOverview()
+      .then((overview) => {
+        if (cancelled) return;
+        const names = overview.partitions?.map((p) => p.name).filter(Boolean) ?? [];
+        setPartitions((prev) => [...new Set([...prev, ...names])].sort());
+      })
+      .catch(() => {});
+    api
+      .getLogServices(config.default_tenant || "default")
+      .then((data) => {
+        if (cancelled) return;
+        setPartitions((prev) => [...new Set([...prev, ...(data.partitions ?? [])])].sort());
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded, config.default_tenant]);
+
+  const partitionOptions = useMemo(() => {
+    if (config.accessible_partitions) {
+      return [...config.accessible_partitions].sort();
+    }
+    return [...new Set([...partitions, partition, config.default_partition].filter(Boolean))].sort();
+  }, [partitions, partition, config.default_partition, config.accessible_partitions]);
 
   useEffect(() => {
     if (!loaded) return;
     setTenant(config.default_tenant || "default");
-    setPartition((current) =>
-      pickDefaultPartition(current || config.default_partition, config.accessible_partitions)
-    );
-  }, [loaded, config.default_tenant, config.default_partition, partitions]);
+    setPartition((current) => {
+      if (current) return current;
+      const initial = pickDefaultPartition(
+        config.default_partition,
+        config.accessible_partitions
+      );
+      if (initial) return initial;
+      if (partitionOptions.includes("doctor")) return "doctor";
+      return partitionOptions[0] || "";
+    });
+  }, [
+    loaded,
+    config.default_tenant,
+    config.default_partition,
+    config.accessible_partitions,
+    partitionOptions,
+  ]);
 
   const params = useMemo(() => {
     const p = new URLSearchParams();
@@ -223,22 +267,28 @@ export default function SLOsPage() {
           </p>
         </div>
         <div className="xp-toolbar">
-          {partitions.length > 0 ? (
+          {/* Always render the same partition picker as the other explorer
+              pages; the manual input is only a last-resort fallback while the
+              catalog is still loading / unavailable. */}
+          {partitionOptions.length > 0 ? (
             <label className="filter-label">
               Partition
               <select className="xp-select" value={partition} onChange={(event) => setPartition(event.target.value)}>
-                {partitions.map((item) => (
+                {partitionOptions.map((item) => (
                   <option key={item} value={item}>{item}</option>
                 ))}
               </select>
             </label>
           ) : (
-            <input
-              className="xp-search"
-              value={partition}
-              placeholder="Partition"
-              onChange={(event) => setPartition(event.target.value)}
-            />
+            <label className="filter-label">
+              Partition
+              <input
+                className="xp-search"
+                value={partition}
+                placeholder="Partition"
+                onChange={(event) => setPartition(event.target.value)}
+              />
+            </label>
           )}
           <button className="xp-live-btn" onClick={load} disabled={loading}>
             <RefreshCw size={12} className={loading ? "animate-spin" : ""} /> Refresh

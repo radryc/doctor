@@ -52,6 +52,10 @@ func (f *fakeProfileStore) Chunk(_ context.Context, rec appobs.ProfileRecord) ([
 	return f.chunks[rec.ID], nil
 }
 
+func (f *fakeProfileStore) Summary(_ context.Context, _, _ string, _, _ time.Time) ([]appobs.ProfileSummary, error) {
+	return []appobs.ProfileSummary{{Service: "api", Type: "cpu", Count: len(f.records)}}, nil
+}
+
 func TestProfileIngestQueryAndFlamegraph(t *testing.T) {
 	store := &fakeProfileStore{}
 	svc := &Service{defaultTenant: "default", profileStore: store}

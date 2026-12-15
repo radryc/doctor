@@ -77,6 +77,7 @@ type Service struct {
 	sentinelToken          string
 	sentinelIdentitySecret string
 	policyGate             *access.PolicyGate
+	metricsDenyAll         bool
 	dashboardStore         DashboardStore
 	errorStore             ErrorStore
 	costStore              CostStore
@@ -198,6 +199,11 @@ func (s *Service) PolicyScoped() bool {
 
 // SetPolicyGate installs the repo-managed access policy. Logs and traces are
 // filtered per partition by the caller's identity; metrics are never filtered.
+// SetMetricsDenyAll closes the legacy always-visible metrics path when the
+// metrics ACL is set to enforce but no policy source is configured. With no
+// policy there is no grant to evaluate, so the only safe answer is deny.
+func (s *Service) SetMetricsDenyAll(deny bool) { s.metricsDenyAll = deny }
+
 func (s *Service) SetPolicyGate(gate *access.PolicyGate) {
 	if gate == nil {
 		return
@@ -936,11 +942,11 @@ func (s *Service) Handler() http.Handler {
 	mux.Handle("/debug/pprof/goroutine", pprof.Handler("goroutine"))
 	mux.Handle("/debug/pprof/mutex", pprof.Handler("mutex"))
 	mux.Handle("/debug/pprof/block", pprof.Handler("block"))
-	mux.HandleFunc("/api/v1/query", s.handlePrometheusQuery)
-	mux.HandleFunc("/api/v1/query_range", s.handlePrometheusQueryRange)
-	mux.HandleFunc("/api/v1/labels", s.handlePrometheusLabels)
-	mux.HandleFunc("/api/v1/label/", s.handlePrometheusLabelValues)
-	mux.HandleFunc("/api/v1/series", s.handlePrometheusSeries)
+	mux.HandleFunc("/api/v1/query", s.requireMetricsACL(s.handlePrometheusQuery))
+	mux.HandleFunc("/api/v1/query_range", s.requireMetricsACL(s.handlePrometheusQueryRange))
+	mux.HandleFunc("/api/v1/labels", s.requireMetricsACL(s.handlePrometheusLabels))
+	mux.HandleFunc("/api/v1/label/", s.requireMetricsACL(s.handlePrometheusLabelValues))
+	mux.HandleFunc("/api/v1/series", s.requireMetricsACL(s.handlePrometheusSeries))
 	mux.HandleFunc("/api/v1/metadata", s.handlePrometheusMetadata)
 	mux.HandleFunc("/api/v1/query_exemplars", s.handlePrometheusQueryExemplars)
 	mux.HandleFunc("/api/v1/rules", s.handlePrometheusRules)
@@ -1003,6 +1009,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/api/v2/", s.handleSentinelProxy)
 	mux.HandleFunc("/v1/services/discover", s.handleServiceDiscovery)
 	mux.HandleFunc("/v1/services/suggest", s.handleServiceSuggest)
+	mux.HandleFunc("/v1/access/metrics/rejected", s.handleRejectedMetrics)
 	mux.HandleFunc("/v1/rum/ingest", s.handleRUMIngest)
 	mux.HandleFunc("/v1/rum/summary", s.handleRUMSummary)
 	mux.HandleFunc("/rum.js", s.handleRUMSDK)

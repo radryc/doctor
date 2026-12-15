@@ -158,7 +158,9 @@ func main() {
 		svc.SetCostStore(costpkg.NewStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/cost"))
 		svc.SetProfileStore(appobs.NewProfileStore(sharedFS, cfg.MonoFSFileToken, "doctor/v1/profiles"))
 		if cfg.RUMEnabled {
-			svc.SetRUM(rum.NewStore(sharedFS, cfg.MonoFSFileToken, cfg.RUMStoreRoot), rum.Policy{AllowedOrigins: cfg.RUMAllowedOrigins}, rum.NewLimiter(cfg.RUMRatePerMinute, time.Minute))
+			rumStore := rum.NewStore(sharedFS, cfg.MonoFSFileToken, cfg.RUMStoreRoot)
+			rumStore.RetentionDays = cfg.RUMRetentionDays
+			svc.SetRUM(rumStore, rum.Policy{AllowedOrigins: cfg.RUMAllowedOrigins}, rum.NewLimiter(cfg.RUMRatePerMinute, time.Minute))
 		}
 		go svc.CostMetricsLoop(ctx)
 	}
@@ -174,11 +176,17 @@ func main() {
 		MetricsEnforce: strings.EqualFold(strings.TrimSpace(cfg.MetricsACL), "enforce"),
 		Logger:         log.Default(),
 	})
+	metricsEnforce := strings.EqualFold(strings.TrimSpace(cfg.MetricsACL), "enforce")
 	if policyGate != nil {
 		go policyGate.Run(ctx)
 		svc.SetPolicyGate(policyGate)
 		log.Printf("access policy enabled (url=%q file=%q enforce=%v metrics=%q)",
 			cfg.AccessPolicyURL, cfg.AccessPolicyFile, policyGate.Enforced(), cfg.MetricsACL)
+	} else if metricsEnforce {
+		// Enforce without a policy source: there is no grant to evaluate, so
+		// the legacy "everything is visible" path is closed.
+		svc.SetMetricsDenyAll(true)
+		log.Printf("metrics ACL enforce without a policy source: denying all metrics reads")
 	}
 
 	federationTokens, tokenSource := buildFederationTokenResolver(cfg, sharedFS)
@@ -350,10 +358,12 @@ func main() {
 		go provider.Run(ctx)
 		quotaEngine = quota.NewEngine(provider, cfg.Quota.Replicas, log.Default())
 		svc.SetQuota(provider, quotaEngine)
-		svc.SetIngestUsage(cfg.IngestURL, cfg.IngestToken)
 		log.Printf("query quota enabled (policy=%q replicas=%d enforce=%v observe-first=%v ingest=%q)",
 			cfg.Quota.PolicyURL, cfg.Quota.Replicas, cfg.Quota.Enforce, !cfg.Quota.Enforce, cfg.IngestURL)
 	}
+	// The rejected-series view and quota usage both read ingest state; wire it
+	// even when quotas are disabled.
+	svc.SetIngestUsage(cfg.IngestURL, cfg.IngestToken)
 	// Request-level quota and policy gates run inside auth so identity is
 	// available; record-level policy filtering lives in the backend decorator.
 	// Quota is wrapped first so a policy denial is evaluated before admitting
