@@ -65,7 +65,7 @@ export default function ActiveIncidentsPanel() {
         <p className="text-xs text-red-400">{error}</p>
       ) : incidents.length === 0 ? (
         <p className="text-xs text-gray-500 py-3">
-          No active incidents for {partition}. Alert sets on the incident board turn critical alerts into trackable incidents.
+          No active incidents for partition “{partition}”. Alert sets on the incident board turn critical alerts into trackable incidents.
         </p>
       ) : (
         <div className="divide-y divide-dark-600">

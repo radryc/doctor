@@ -1536,8 +1536,22 @@ pre {
   backdrop-filter: blur(2px);
 }
 
+.app-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin-left: auto;
+}
+
 @media (max-width: 760px) {
   .app-topbar__toggle { display: inline-flex; }
+  .app-topbar {
+    gap: 0.4rem;
+    padding: 0 0.75rem;
+  }
+  .app-topbar__crumb { display: none; }
+  .app-topbar__actions { gap: 0.35rem; }
   .app {
     flex-direction: row;
   }

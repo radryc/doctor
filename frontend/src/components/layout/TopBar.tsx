@@ -61,7 +61,7 @@ export default function TopBar({ onToggleSidebar }: { onToggleSidebar?: () => vo
         <FederationStatusPill />
         <DisplaySwitcher />
       </div>
-      <div className="flex items-center gap-2">
+      <div className="app-topbar__actions">
         <AskDrawer />
         <ThemePicker />
         <UserMenu />
