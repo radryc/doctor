@@ -263,6 +263,7 @@ type QueryConfig struct {
 
 	AuthRequire       bool
 	AuthExemptPaths   []string
+	MetricsToken      string
 	OIDCIssuer        string
 	OIDCAudience      string
 	OIDCJWKSURL       string
@@ -288,6 +289,9 @@ type QueryConfig struct {
 	AccessStaticAllowGroups string
 	AccessStaticDeny        string
 	AccessTrustTenantHeader bool
+	AccessAdminGroups       []string
+	AccessOperatorGroups    []string
+	AccessAllowUnrestricted bool
 
 	// Repo-managed access policy: per-partition filtering for logs and traces.
 	AccessPolicyURL      string
@@ -421,6 +425,7 @@ type SentinelConfig struct {
 	WebhookRequireHTTPS  bool
 	WebhookAllowPrivate  bool
 	WebhookAllowLoopback bool
+	WebhookAllowedHosts  []string
 
 	AWSEnabled        bool
 	AWSURL            string
@@ -536,6 +541,7 @@ func LoadSentinel(service string) SentinelConfig {
 		WebhookRequireHTTPS:  envBool("DOCTOR_SENTINEL_WEBHOOK_REQUIRE_HTTPS", false),
 		WebhookAllowPrivate:  envBool("DOCTOR_SENTINEL_WEBHOOK_ALLOW_PRIVATE", false),
 		WebhookAllowLoopback: envBool("DOCTOR_SENTINEL_WEBHOOK_ALLOW_LOOPBACK", false),
+		WebhookAllowedHosts:  envCSV("DOCTOR_SENTINEL_WEBHOOK_ALLOWED_HOSTS", nil),
 
 		AWSEnabled:        envBool("DOCTOR_SENTINEL_AWS_ENABLED", false),
 		AWSURL:            envString("DOCTOR_SENTINEL_AWS_URL", ""),
@@ -875,6 +881,7 @@ func LoadQuery(service string) QueryConfig {
 		// anonymous access must be an explicit opt-out.
 		AuthRequire:       envBool("DOCTOR_AUTH_REQUIRE", true),
 		AuthExemptPaths:   envCSV("DOCTOR_AUTH_EXEMPT_PATHS", nil),
+		MetricsToken:      envString("DOCTOR_METRICS_TOKEN", ""),
 		OIDCIssuer:        envString("DOCTOR_OIDC_ISSUER", ""),
 		OIDCAudience:      envString("DOCTOR_OIDC_AUDIENCE", ""),
 		OIDCJWKSURL:       envString("DOCTOR_OIDC_JWKS_URL", ""),
@@ -890,7 +897,7 @@ func LoadQuery(service string) QueryConfig {
 
 		AccessResolver:          envString("DOCTOR_ACCESS_RESOLVER", "owners"),
 		AccessMode:              envString("DOCTOR_ACCESS_MODE", "enforce"),
-		MetricsACL:              envString("DOCTOR_METRICS_ACL", "observe"),
+		MetricsACL:              envString("DOCTOR_METRICS_ACL", "enforce"),
 		AccessEnforceLogs:       envBool("DOCTOR_ACCESS_ENFORCE_LOGS", false),
 		AccessEnforceTraces:     envBool("DOCTOR_ACCESS_ENFORCE_TRACES", false),
 		AccessTeamMapping:       envString("DOCTOR_ACCESS_TEAM_MAPPING", ""),
@@ -900,6 +907,14 @@ func LoadQuery(service string) QueryConfig {
 		AccessStaticAllowGroups: envString("DOCTOR_ACCESS_STATIC_ALLOW_GROUPS", ""),
 		AccessStaticDeny:        envString("DOCTOR_ACCESS_STATIC_DENY", ""),
 		AccessTrustTenantHeader: envBool("DOCTOR_ACCESS_TRUST_TENANT_HEADER", false),
+		AccessAdminGroups: envCSV("DOCTOR_ACCESS_ADMIN_GROUPS", []string{
+			"doctor-admin", "doctor-admins", "admin", "admins",
+			"strata-admin", "strata-admins", "sentinel-admin", "sentinel-admins",
+		}),
+		AccessOperatorGroups: envCSV("DOCTOR_ACCESS_OPERATOR_GROUPS", []string{
+			"doctor-operator", "doctor-operators", "doctor-maintainer", "doctor-maintainers",
+		}),
+		AccessAllowUnrestricted: envBool("DOCTOR_ACCESS_ALLOW_UNRESTRICTED", false),
 		AccessPolicyURL:         envString("DOCTOR_ACCESS_POLICY_URL", ""),
 		AccessPolicyFile:        envString("DOCTOR_ACCESS_POLICY_FILE", ""),
 		AccessPolicyToken:       envString("DOCTOR_ACCESS_POLICY_TOKEN", ""),

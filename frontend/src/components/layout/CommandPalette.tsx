@@ -131,6 +131,14 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
         run: go("/federation"),
       },
       {
+        id: "nav-atlas",
+        group: "Go to",
+        label: "Atlas capacity",
+        keywords: "atlas capacity pools placement plans optimizer spillover simulate freeze",
+        icon: Cloud,
+        run: go("/atlas"),
+      },
+      {
         id: "nav-probes",
         group: "Go to",
         label: "Synthetic probes",

@@ -248,7 +248,7 @@ func TestHandleAuditEventsFilters(t *testing.T) {
 		},
 	})
 
-	svc := &Service{}
+	svc := allowOperationalForTest(&Service{})
 	handler := svc.Handler()
 
 	// Filter by actor, action, partition, and limit=1 (newest first -> r3).
@@ -385,7 +385,7 @@ func TestAuditLogsEnrichedMetricQueryTelemetry(t *testing.T) {
 			},
 		},
 	}
-	svc := &Service{defaultTenant: "default", logEngine: backend}
+	svc := allowOperationalForTest(&Service{defaultTenant: "default", logEngine: backend})
 	handler := svc.Handler()
 
 	// 1. /api/v1/query_range miss then hit

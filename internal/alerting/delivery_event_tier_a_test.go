@@ -107,7 +107,7 @@ func TestDeliverClaimedEventSuccess(t *testing.T) {
 	defer server.Close()
 
 	store, record := tierAOutboxEvent(t, "evt-ok", "hook", testEvent())
-	dispatcher := &Dispatcher{Store: store, Client: server.Client()}
+	dispatcher := &Dispatcher{Store: store, Client: server.Client(), URLPolicy: allowLoopbackDeliveryPolicy()}
 	dispatcher.deliverClaimedEvent(context.Background(), record, time.Now(), tierARouting(Receiver{Name: "hook", Type: "webhook", URL: server.URL}))
 	if calls != 1 {
 		t.Fatalf("calls = %d", calls)
@@ -124,7 +124,7 @@ func TestDeliverClaimedEventFailureRetriesThenFails(t *testing.T) {
 	defer server.Close()
 
 	store, record := tierAOutboxEvent(t, "evt-fail", "hook", testEvent())
-	dispatcher := &Dispatcher{Store: store, Client: server.Client(), Now: func() time.Time {
+	dispatcher := &Dispatcher{Store: store, Client: server.Client(), URLPolicy: allowLoopbackDeliveryPolicy(), Now: func() time.Time {
 		return time.Date(2026, 1, 1, 12, 5, 0, 0, time.UTC)
 	}}
 	routing := tierARouting(Receiver{Name: "hook", Type: "webhook", URL: server.URL})

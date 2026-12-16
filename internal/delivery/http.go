@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/radryc/doctor/internal/netguard"
 )
 
 const (
@@ -18,34 +20,78 @@ const (
 	maxResponseBytes = 1 << 20
 )
 
-func (rt Runtime) client() *http.Client {
-	if rt.Client != nil {
-		return rt.Client
+func (rt Runtime) effectivePolicy() *netguard.Policy {
+	if rt.URLPolicy != nil {
+		return rt.URLPolicy
 	}
-	return &http.Client{Timeout: defaultTimeout}
+	// Fail closed when no policy was supplied: refuse plain HTTP, loopback,
+	// private ranges, metadata endpoints, and internal cluster DNS names.
+	return &netguard.Policy{}
+}
+
+func (rt Runtime) client() *http.Client {
+	policy := rt.effectivePolicy()
+	base := rt.Client
+	if base == nil {
+		base = &http.Client{Timeout: defaultTimeout}
+	}
+	clone := *base
+	// Never follow redirects: each hop would need its own destination check,
+	// and a redirect is a common way around a validated initial URL.
+	clone.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return fmt.Errorf("delivery: redirects are not allowed")
+	}
+	var transport *http.Transport
+	switch tr := base.Transport.(type) {
+	case nil:
+		transport = http.DefaultTransport.(*http.Transport).Clone()
+	case *http.Transport:
+		transport = tr.Clone()
+	default:
+		transport = &http.Transport{}
+	}
+	// Disable environment proxies: the dial guard must see the actual target
+	// address rather than a proxy endpoint.
+	transport.Proxy = nil
+	transport.DialContext = policy.DialContext
+	clone.Transport = transport
+	return &clone
 }
 
 func (rt Runtime) checkURL(raw string) error {
 	if strings.TrimSpace(raw) == "" {
 		return fmt.Errorf("delivery: receiver has no url")
 	}
-	if rt.URLPolicy == nil {
-		return nil
-	}
-	return rt.URLPolicy.Validate(raw)
+	return rt.effectivePolicy().Validate(raw)
 }
 
 func (rt Runtime) do(req *http.Request) error {
 	resp, err := rt.client().Do(req)
 	if err != nil {
-		return err
+		return sanitizeDeliveryError(err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	// Drain without retaining the response body. Delivery errors must not
+	// reflect internal service response bodies back through lastError.
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxResponseBytes))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+func sanitizeDeliveryError(err error) error {
+	if err == nil {
+		return nil
+	}
+	message := err.Error()
+	lower := strings.ToLower(message)
+	if strings.Contains(lower, "malformed http response") ||
+		strings.Contains(lower, "malformed http status code") ||
+		strings.Contains(lower, "malformed http version") {
+		return fmt.Errorf("delivery: invalid HTTP response")
+	}
+	return err
 }
 
 func (rt Runtime) postJSON(ctx context.Context, receiver Receiver, payload []byte) error {

@@ -27,6 +27,7 @@ import IncidentDetailPage from "./pages/IncidentDetailPage";
 import PartitionViewPage from "./pages/PartitionViewPage";
 import PartitionAssetsPage from "./pages/PartitionAssetsPage";
 import PartitionAssetsLegacyPage from "./pages/PartitionAssetsLegacyPage";
+import AtlasPage from "./pages/AtlasPage";
 
 export default function App() {
   return (
@@ -60,6 +61,7 @@ export default function App() {
             <Route path="/metrics" element={<MetricsPage />} />
             <Route path="/sql" element={<SqlPage />} />
             <Route path="/fleet" element={<FleetDashboard />} />
+            <Route path="/atlas" element={<AtlasPage />} />
             <Route path="/partition/:name" element={<PartitionViewPage />} />
             <Route path="/partition/:name/assets" element={<PartitionAssetsPage />} />
             <Route path="/partition/:name/telemetry" element={<PartitionAssetsLegacyPage />} />

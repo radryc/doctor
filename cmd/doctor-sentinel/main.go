@@ -175,6 +175,7 @@ func main() {
 		RequireHTTPS:  cfg.WebhookRequireHTTPS,
 		AllowPrivate:  cfg.WebhookAllowPrivate,
 		AllowLoopback: cfg.WebhookAllowLoopback,
+		AllowedHosts:  cfg.WebhookAllowedHosts,
 	}
 	dispatcher := &alerting.Dispatcher{
 		Store:     store,

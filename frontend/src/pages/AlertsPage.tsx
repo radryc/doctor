@@ -986,7 +986,7 @@ export default function AlertsPage() {
                         <td className="px-3 py-2 text-slate-400">{new Date(silence.endsAt).toLocaleString()}</td>
                         <td className="px-3 py-2 text-right">
                           {can(caps, "alerts.silence") && (
-                            <button type="button" onClick={() => void removeSilence(silence)} className="text-rose-400 hover:text-rose-300"><Trash2 size={13} /></button>
+                            <button type="button" aria-label="Delete silence" title="Delete silence" onClick={() => void removeSilence(silence)} className="text-rose-400 hover:text-rose-300"><Trash2 size={13} /></button>
                           )}
                         </td>
                       </tr>
@@ -1189,13 +1189,13 @@ export default function AlertsPage() {
 
       {broadcastOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Broadcast subspace alert" className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold">Broadcast subspace alert</h2>
                 <p className="mt-1 text-[11px] text-slate-500">Deliver a platform event to an explicit audience.</p>
               </div>
-              <button type="button" onClick={() => setBroadcastOpen(false)} className="text-slate-500 hover:text-slate-200"><XCircle size={16} /></button>
+              <button type="button" aria-label="Close broadcast modal" onClick={() => setBroadcastOpen(false)} className="text-slate-500 hover:text-slate-200"><XCircle size={16} /></button>
             </div>
             <label className="mt-4 block text-[11px] text-slate-400">Alert name</label>
             <input value={broadcastName} onChange={(e) => setBroadcastName(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" />
@@ -1243,13 +1243,13 @@ export default function AlertsPage() {
 
       {silenceFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Silence alert" className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold">Silence alert</h2>
                 <p className="mt-1 text-[11px] text-slate-500">Only matching alerts stop notifying. State keeps updating.</p>
               </div>
-              <button type="button" onClick={() => setSilenceFor(null)} className="text-slate-500 hover:text-slate-200"><XCircle size={16} /></button>
+              <button type="button" aria-label="Close silence modal" onClick={() => setSilenceFor(null)} className="text-slate-500 hover:text-slate-200"><XCircle size={16} /></button>
             </div>
             <label className="mt-4 block text-[11px] text-slate-400">Scope</label>
             <select value={silenceScope} onChange={(e) => setSilenceScope(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs">

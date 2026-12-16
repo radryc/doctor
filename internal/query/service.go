@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httputil"
-	"net/http/pprof"
 	"net/url"
 	"regexp"
 	"slices"
@@ -19,7 +18,6 @@ import (
 
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/radryc/doctor/internal/access"
 	"github.com/radryc/doctor/internal/alerting"
 	"github.com/radryc/doctor/internal/auth"
@@ -77,6 +75,8 @@ type Service struct {
 	sentinelToken          string
 	sentinelIdentitySecret string
 	policyGate             *access.PolicyGate
+	operationalAuthz       *access.OperationalAuthorizer
+	metricsToken           string
 	metricsDenyAll         bool
 	dashboardStore         DashboardStore
 	errorStore             ErrorStore
@@ -935,16 +935,11 @@ func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", s.handleHealth)
 	mux.HandleFunc("/ready", s.handleLokiReady)
-	mux.Handle("/metrics", promhttp.Handler())
-	mux.HandleFunc("/debug/pprof/", pprof.Index)
-	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
-	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
-	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
-	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
-	mux.Handle("/debug/pprof/heap", pprof.Handler("heap"))
-	mux.Handle("/debug/pprof/goroutine", pprof.Handler("goroutine"))
-	mux.Handle("/debug/pprof/mutex", pprof.Handler("mutex"))
-	mux.Handle("/debug/pprof/block", pprof.Handler("block"))
+	mux.HandleFunc("/metrics", s.handleMetrics)
+	// Debug profiles are not exposed on the public query listener. Operators
+	// needing pprof must attach a separate localhost debug listener.
+	mux.HandleFunc("/debug/", http.NotFound)
+	mux.HandleFunc("/debug/pprof/", http.NotFound)
 	mux.HandleFunc("/api/v1/query", s.requireMetricsACL(s.handlePrometheusQuery))
 	mux.HandleFunc("/api/v1/query_range", s.requireMetricsACL(s.handlePrometheusQueryRange))
 	mux.HandleFunc("/api/v1/labels", s.requireMetricsACL(s.handlePrometheusLabels))
@@ -1028,6 +1023,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/v1/guardian/topology", s.handleGuardianTopology)
 	mux.HandleFunc("/v1/guardian/events", s.handleGuardianEvents)
 	mux.HandleFunc("/v1/atlas/events", s.handleAtlasEvents)
+	mux.HandleFunc("/v1/atlas/", s.handleAtlasRouter)
 	mux.HandleFunc("/v1/guardian/health", s.handleGuardianHealth)
 	mux.HandleFunc("/v1/guardian/overview", s.handleGuardianOverview)
 	mux.HandleFunc("/v1/guardian/probes", s.handleGuardianProbes)
@@ -1041,7 +1037,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("/v1/display-profiles", s.handleDisplayProfiles)
 	mux.HandleFunc("/v1/display-profiles/effective", s.handleDisplayEffective)
 	mux.HandleFunc("/", s.handleUI)
-	return s.withDisplayMapping(withHTTPMetrics(withSecurityHeaders(withBodyLimit(withRequestID(withMutationOriginCheck(withAuditLoggingTo(withWarningHeaders(s.guardianTokenMiddleware(mux)), s.auditLogPath)))))))
+	return s.withDisplayMapping(withHTTPMetrics(withSecurityHeaders(withBodyLimit(withRequestID(withMutationOriginCheck(withAuditLoggingTo(withWarningHeaders(s.guardianTokenMiddleware(s.operationalAuthMiddleware(mux))), s.auditLogPath)))))))
 }
 
 // guardianTokenKey carries the caller's OIDC token to server-side Guardian

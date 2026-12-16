@@ -138,11 +138,12 @@ func TestDispatchRoutesBySeverityEndToEnd(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	service := &Service{Store: store, DefaultTenant: "default", DeliveryEnabled: true, KestrelEnabled: true, Now: func() time.Time { return now }}
 	dispatcher := &Dispatcher{
-		Store:   store,
-		Client:  kestrelServer.Client(),
-		Now:     func() time.Time { return now },
-		Owner:   "test",
-		Kestrel: delivery.KestrelConfig{Enabled: true, BaseURL: kestrelServer.URL, Project: "ops", Token: "machine"},
+		Store:     store,
+		Client:    kestrelServer.Client(),
+		URLPolicy: allowLoopbackDeliveryPolicy(),
+		Now:       func() time.Time { return now },
+		Owner:     "test",
+		Kestrel:   delivery.KestrelConfig{Enabled: true, BaseURL: kestrelServer.URL, Project: "ops", Token: "machine"},
 	}
 
 	if _, err := service.IngestGuardian(ctx, "default", GuardianAlert{

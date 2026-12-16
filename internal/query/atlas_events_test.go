@@ -46,6 +46,25 @@ func TestAtlasEventsIngestAndQuery(t *testing.T) {
 	if got.Events[0]["timestamp"] == "" {
 		t.Fatal("missing timestamp")
 	}
+	// Identical consecutive decision is deduplicated, even with a new epoch.
+	dupBody := bytes.NewReader([]byte(`{"workloadKey":"acme/prod/checkout","epoch":5,"trigger":"stockout","state":"SPILLING_ACTIVE","summary":"spilled to gcp"}`))
+	recDup := httptest.NewRecorder()
+	svc.handleAtlasEvents(recDup, httptest.NewRequest(http.MethodPost, "/v1/atlas/events", dupBody))
+	if recDup.Code != http.StatusAccepted {
+		t.Fatalf("duplicate post = %d", recDup.Code)
+	}
+	var dupResp map[string]any
+	if err := json.Unmarshal(recDup.Body.Bytes(), &dupResp); err != nil || dupResp["deduplicated"] != true {
+		t.Fatalf("duplicate response = %v err=%v", dupResp, err)
+	}
+	recAfterDup := httptest.NewRecorder()
+	svc.handleAtlasEvents(recAfterDup, httptest.NewRequest(http.MethodGet, "/v1/atlas/events?workloadKey=checkout&trigger=stockout", nil))
+	var afterDup struct {
+		Count int `json:"count"`
+	}
+	if err := json.Unmarshal(recAfterDup.Body.Bytes(), &afterDup); err != nil || afterDup.Count != 1 {
+		t.Fatalf("duplicate event was stored: count=%d err=%v", afterDup.Count, err)
+	}
 	// Bad payload and method.
 	rec4 := httptest.NewRecorder()
 	svc.handleAtlasEvents(rec4, httptest.NewRequest(http.MethodPost, "/v1/atlas/events", bytes.NewReader([]byte("not-json"))))

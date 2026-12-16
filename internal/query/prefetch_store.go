@@ -270,22 +270,22 @@ func (s *LogEnginePrefetchStore) WritePrefetchOutcome(_ context.Context, outcome
 		ts = time.Now().UTC()
 	}
 	event := map[string]any{
-		"time":            ts.UTC().Format(time.RFC3339Nano),
-		"service":         "doctor-prefetch",
-		"record_type":     "prefetch_outcome",
-		"action":          "prefetch_" + outcome.Outcome,
-		"tenant":          outcome.Tenant,
-		"scopeHash":       outcome.ScopeHash,
-		"brain":           outcome.Brain,
-		"templateHash":    outcome.TemplateHash,
-		"endpoint":        outcome.Endpoint,
-		"windowSec":       outcome.WindowSec,
-		"stepSec":         outcome.StepSec,
-		"predictedScore":  outcome.PredictedScore,
-		"outcome":         outcome.Outcome,
-		"execDurationMs":  outcome.ExecDurationMs,
-		"savedMs":         outcome.SavedMs,
-		"triggerReason":   outcome.TriggerReason,
+		"time":           ts.UTC().Format(time.RFC3339Nano),
+		"service":        "doctor-prefetch",
+		"record_type":    "prefetch_outcome",
+		"action":         "prefetch_" + outcome.Outcome,
+		"tenant":         outcome.Tenant,
+		"scopeHash":      outcome.ScopeHash,
+		"brain":          outcome.Brain,
+		"templateHash":   outcome.TemplateHash,
+		"endpoint":       outcome.Endpoint,
+		"windowSec":      outcome.WindowSec,
+		"stepSec":        outcome.StepSec,
+		"predictedScore": outcome.PredictedScore,
+		"outcome":        outcome.Outcome,
+		"execDurationMs": outcome.ExecDurationMs,
+		"savedMs":        outcome.SavedMs,
+		"triggerReason":  outcome.TriggerReason,
 	}
 	return s.emitLog(event)
 }

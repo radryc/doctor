@@ -3,6 +3,7 @@ package auth
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log"
@@ -107,12 +108,11 @@ func NewWebAuthenticator(ctx context.Context, cfg Config, verifier authz.TokenVe
 	return authz.NewWebAuthenticator(ctx, webCfg)
 }
 
-// DefaultExemptPaths are always reachable without a bearer token. Telemetry
-// (including the Prometheus /api/v1 API) is never public: metrics are globally
-// visible to authenticated callers, but authentication is required. The
-// scrape endpoint and health probes remain public for Kubernetes.
+// DefaultExemptPaths are always reachable without authentication and are
+// limited to health/build probes. The Prometheus /metrics endpoint requires
+// an internal scrape token or an admin identity and is not public.
 func DefaultExemptPaths() []string {
-	return []string{"/healthz", "/ready", "/api/echo", "/metrics", "/api/v1/status/buildinfo"}
+	return []string{"/healthz", "/ready", "/api/echo", "/api/v1/status/buildinfo"}
 }
 
 // Middleware attaches identity to requests and optionally rejects anonymous
@@ -121,6 +121,15 @@ type Middleware struct {
 	authenticator *authz.Authenticator
 	require       bool
 	exempt        []string
+	metricsToken  string
+}
+
+// SetMetricsToken configures the internal scrape token accepted on /metrics.
+func (m *Middleware) SetMetricsToken(token string) {
+	if m == nil {
+		return
+	}
+	m.metricsToken = strings.TrimSpace(token)
 }
 
 // NewMiddleware builds the authentication middleware. When verifier is nil and
@@ -160,6 +169,34 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 	if m == nil {
 		return next
 	}
+	metricsToken := m.metricsToken
+	if strings.TrimSpace(metricsToken) != "" {
+		inner := m.wrap(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/metrics" && metricsTokenMatches(r, metricsToken) {
+				identity := authz.Identity{ClientID: "metrics-scraper", Groups: []string{"doctor:metrics-scraper"}}
+				next.ServeHTTP(w, r.WithContext(authz.ContextWithIdentity(r.Context(), identity)))
+				return
+			}
+			inner.ServeHTTP(w, r)
+		})
+	}
+	return m.wrap(next)
+}
+
+func metricsTokenMatches(r *http.Request, token string) bool {
+	raw := strings.TrimSpace(r.Header.Get("Authorization"))
+	if len(raw) >= 7 && strings.EqualFold(raw[:7], "bearer ") {
+		candidate := strings.TrimSpace(raw[7:])
+		if subtle.ConstantTimeCompare([]byte(candidate), []byte(token)) == 1 {
+			return true
+		}
+	}
+	candidate := strings.TrimSpace(r.Header.Get("X-Doctor-Metrics-Token"))
+	return candidate != "" && subtle.ConstantTimeCompare([]byte(candidate), []byte(token)) == 1
+}
+
+func (m *Middleware) wrap(next http.Handler) http.Handler {
 	if m.authenticator == nil {
 		if !m.require {
 			return next

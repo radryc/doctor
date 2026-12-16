@@ -31,7 +31,29 @@ func (s *Service) handleAtlasEvents(w http.ResponseWriter, r *http.Request) {
 		if kind, _ := event["kind"].(string); strings.TrimSpace(kind) == "" {
 			event["kind"] = "atlas.decision"
 		}
+		decisionKey := atlasEventDecisionKey(event)
+		workloadKey := stringField(event, "workloadKey")
 		s.atlasEventsMu.Lock()
+		// Collapse consecutive notifications that carry the same actionable
+		// placement decision (state, trigger, summary, allocations). Older
+		// atlasd versions emitted one event per reconcile tick even when the
+		// plan was unchanged; keep the timeline meaningful for readers.
+		var duplicateID any
+		for i := len(s.atlasEvents) - 1; i >= 0; i-- {
+			prev := s.atlasEvents[i]
+			if stringField(prev, "workloadKey") != workloadKey {
+				continue
+			}
+			if atlasEventDecisionKey(prev) == decisionKey {
+				duplicateID = prev["id"]
+			}
+			break
+		}
+		if duplicateID != nil {
+			s.atlasEventsMu.Unlock()
+			writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "id": duplicateID, "deduplicated": true})
+			return
+		}
 		s.atlasEventSeq++
 		id := s.atlasEventSeq
 		event["id"] = id
@@ -93,6 +115,18 @@ func stringField(m map[string]any, key string) string {
 		return v
 	}
 	return ""
+}
+
+func atlasEventDecisionKey(event map[string]any) string {
+	data, _ := json.Marshal(map[string]any{
+		"workloadKey":     event["workloadKey"],
+		"state":           event["state"],
+		"trigger":         event["trigger"],
+		"summary":         event["summary"],
+		"expectedRelease": event["expectedRelease"],
+		"allocations":     event["allocations"],
+	})
+	return string(data)
 }
 
 var _ = json.Marshal

@@ -91,7 +91,10 @@ func (s *Service) handleDuckDBSQL(w http.ResponseWriter, r *http.Request) {
 	}
 
 	visible, restricted := s.duckDBScope(r.Context(), req.Dataset)
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	// Keep the server-side deadline tighter than load/client timeouts so a
+	// saturated SQL worker queue returns a bounded error instead of leaving
+	// clients to abort first.
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	result, err := s.logEngine.QueryDuckDBSQL(ctx, s.tenantFromRequest(r), req.Dataset, req.Query, from, to, limit, visible, restricted)
 	if err != nil {
@@ -133,6 +136,16 @@ func duckDBSQLErrorStatus(err error) int {
 		strings.Contains(message, "requires an access policy") ||
 		strings.Contains(message, "access policy is not available") {
 		return http.StatusForbidden
+	}
+	// Admission/backpressure from the MonoFS SQL worker pool should fail fast
+	// and tell callers to retry rather than looking like a generic bad gateway.
+	if strings.Contains(message, "resourceexhausted") || strings.Contains(message, "resource exhausted") ||
+		strings.Contains(message, "queue full") || strings.Contains(message, "queue timed out") ||
+		strings.Contains(message, "overloaded") {
+		return http.StatusTooManyRequests
+	}
+	if strings.Contains(message, "deadline exceeded") || strings.Contains(message, "deadlineexceeded") || strings.Contains(message, "context deadline") {
+		return http.StatusGatewayTimeout
 	}
 	for _, marker := range []string{
 		"forbidden", "only select", "single statement", "may not", "placeholders",

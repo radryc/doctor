@@ -46,7 +46,7 @@ func TestWebhookAlertKeepsRawPayload(t *testing.T) {
 	}))
 	defer server.Close()
 	raw := []byte(`{"fingerprint":"fp-1","status":"firing"}`)
-	err := DefaultRegistry().Send(context.Background(), Runtime{}, Receiver{Name: "hook", Type: "webhook", URL: server.URL}, Message{
+	err := DefaultRegistry().Send(context.Background(), testLoopbackRuntime(), Receiver{Name: "hook", Type: "webhook", URL: server.URL}, Message{
 		Kind: KindAlert,
 		ID:   "fp-1",
 		Raw:  raw,
@@ -68,7 +68,7 @@ func TestWebhookIncidentHeaders(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	err := DefaultRegistry().Send(context.Background(), Runtime{}, Receiver{Name: "hook", Type: "webhook", URL: server.URL}, Message{
+	err := DefaultRegistry().Send(context.Background(), testLoopbackRuntime(), Receiver{Name: "hook", Type: "webhook", URL: server.URL}, Message{
 		Kind:     KindIncident,
 		Event:    "opened",
 		ID:       "inc-1",
@@ -94,7 +94,7 @@ func TestAndroidPayload(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	err := DefaultRegistry().Send(context.Background(), Runtime{}, Receiver{Name: "android", Type: "android", URL: server.URL}, Message{
+	err := DefaultRegistry().Send(context.Background(), testLoopbackRuntime(), Receiver{Name: "android", Type: "android", URL: server.URL}, Message{
 		Kind:       KindIncident,
 		Event:      "mitigated",
 		ID:         "inc-1",

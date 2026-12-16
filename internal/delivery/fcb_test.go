@@ -30,12 +30,13 @@ func TestFCBSendUsesTargetAndRuntimeBackend(t *testing.T) {
 	}))
 	defer server.Close()
 
-	runtime := Runtime{FCB: FCBConfig{
+	runtime := testLoopbackRuntime()
+	runtime.FCB = FCBConfig{
 		Enabled:       true,
 		BackendURL:    server.URL,
 		WebhookSecret: "shared-secret",
 		Timeout:       2 * time.Second,
-	}}
+	}
 	receiver := Receiver{Name: "mobile-payments", Type: "fcb", Target: "doctor-partition-payments"}
 	err := DefaultRegistry().Send(context.Background(), runtime, receiver, Message{
 		Kind:       KindIncident,
@@ -89,7 +90,8 @@ func TestFCBReceiverURLOverridesRuntimeBackend(t *testing.T) {
 	defer server.Close()
 
 	// The global backend is disabled, but an explicit receiver URL still works.
-	runtime := Runtime{FCB: FCBConfig{Enabled: false, BackendURL: "http://127.0.0.1:1"}}
+	runtime := testLoopbackRuntime()
+	runtime.FCB = FCBConfig{Enabled: false, BackendURL: "http://127.0.0.1:1"}
 	receiver := Receiver{Name: "mobile", Type: "fcb", URL: server.URL, Target: "doctor-partition-payments"}
 	if err := DefaultRegistry().Send(context.Background(), runtime, receiver, Message{Kind: KindAlert, ID: "a-1"}); err != nil {
 		t.Fatal(err)
@@ -141,7 +143,7 @@ func TestFCBHeaderTopicFallback(t *testing.T) {
 		URL:     server.URL,
 		Headers: map[string]string{"X-FCM-Topic": "doctor-partition-platform"},
 	}
-	if err := DefaultRegistry().Send(context.Background(), Runtime{}, receiver, Message{Kind: KindAlert, ID: "a-1"}); err != nil {
+	if err := DefaultRegistry().Send(context.Background(), testLoopbackRuntime(), receiver, Message{Kind: KindAlert, ID: "a-1"}); err != nil {
 		t.Fatal(err)
 	}
 	if topic != "doctor-partition-platform" {
@@ -158,7 +160,8 @@ func TestFCBSendWithoutTargetLetsBackendChoose(t *testing.T) {
 	}))
 	defer server.Close()
 
-	runtime := Runtime{FCB: FCBConfig{Enabled: true, BackendURL: server.URL}}
+	runtime := testLoopbackRuntime()
+	runtime.FCB = FCBConfig{Enabled: true, BackendURL: server.URL}
 	receiver := Receiver{Name: "mobile", Type: "fcb"}
 	if err := DefaultRegistry().Send(context.Background(), runtime, receiver, Message{Kind: KindAlert, ID: "a-1"}); err != nil {
 		t.Fatal(err)
@@ -177,11 +180,12 @@ func TestFCBSendUsesConfiguredDefaultTopic(t *testing.T) {
 	}))
 	defer server.Close()
 
-	runtime := Runtime{FCB: FCBConfig{
+	runtime := testLoopbackRuntime()
+	runtime.FCB = FCBConfig{
 		Enabled:      true,
 		BackendURL:   server.URL,
 		DefaultTopic: "doctor-alerts",
-	}}
+	}
 	receiver := Receiver{Name: "mobile", Type: "fcb"}
 	if err := DefaultRegistry().Send(context.Background(), runtime, receiver, Message{Kind: KindAlert, ID: "a-1"}); err != nil {
 		t.Fatal(err)

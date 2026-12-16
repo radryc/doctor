@@ -29,7 +29,7 @@ func BenchmarkDispatchOnce(b *testing.B) {
 			}}}); err != nil {
 				b.Fatal(err)
 			}
-			dispatcher := &Dispatcher{Store: store}
+			dispatcher := &Dispatcher{Store: store, URLPolicy: allowLoopbackDeliveryPolicy()}
 
 			b.ReportAllocs()
 			b.ResetTimer()

@@ -26,6 +26,7 @@ const NAV = [
   { to: "/metrics", label: "Metrics", icon: BarChart3, end: false },
   { to: "/sql", label: "SQL", icon: Database, end: false },
   { to: "/fleet", label: "Fleet", icon: Search, end: false },
+  { to: "/atlas", label: "Atlas Capacity", icon: Cloud, end: false },
   { to: "/probes", label: "Synthetics", icon: Cpu, end: false },
 ] as const;
 

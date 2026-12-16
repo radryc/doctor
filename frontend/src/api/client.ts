@@ -79,6 +79,15 @@ import type {
   OnCallEscalation,
   OnCallEscalationList,
 } from "../types/oncall";
+import type {
+  AtlasCreateKeyRequest,
+  AtlasEvent,
+  AtlasPlan,
+  AtlasPool,
+  AtlasPoolSet,
+  AtlasVirtualKey,
+  AtlasWorkload,
+} from "../types/atlas";
 
 // trackedFetch emits request start/end events so the shell can display a
 // consistent refresh indicator on every page.
@@ -1022,6 +1031,65 @@ export const api = {
 
   exportDashboards: (params: URLSearchParams) =>
     `/v1/dashboards/export?${params}`,
+
+  // ── Atlas capacity management (P0-32) ──────────────────────────────────────
+  getAtlasPools: () => fetchJSON<AtlasPool[]>("/v1/atlas/pools"),
+  getAtlasPoolSets: () => fetchJSON<AtlasPoolSet[]>("/v1/atlas/poolsets"),
+  getAtlasWorkloads: () => fetchJSON<AtlasWorkload[]>("/v1/atlas/workloads"),
+  getAtlasPlan: (tenant: string, partition: string, service: string) =>
+    fetchJSON<AtlasPlan>(
+      `/v1/atlas/plans/${encodeURIComponent(tenant)}/${encodeURIComponent(partition)}/${encodeURIComponent(service)}`
+    ),
+  getAtlasDecision: (
+    tenant: string,
+    partition: string,
+    service: string,
+    epoch?: number
+  ) =>
+    fetchJSON<AtlasPlan["trace"]>(
+      `/v1/atlas/decisions/${encodeURIComponent(tenant)}/${encodeURIComponent(partition)}/${encodeURIComponent(service)}${epoch ? `?epoch=${epoch}` : ""}`
+    ),
+  listAtlasKeys: () => fetchJSON<AtlasVirtualKey[]>("/v1/atlas/keys"),
+  createAtlasKey: (body: AtlasCreateKeyRequest) =>
+    fetchJSONBody<AtlasVirtualKey>("/v1/atlas/keys", "POST", body),
+  revokeAtlasKey: (tenant: string, keyId: string) =>
+    fetchJSON<unknown>(
+      `/v1/atlas/keys/${encodeURIComponent(tenant)}/${encodeURIComponent(keyId)}`,
+      "DELETE"
+    ),
+  listAtlasEvents: (params?: URLSearchParams) =>
+    fetchJSON<{ events: AtlasEvent[]; count: number }>(
+      `/v1/atlas/events${params && params.toString() ? `?${params}` : ""}`
+    ),
+  simulateAtlas: (body: {
+    tenant: string;
+    partition: string;
+    service: string;
+    failPools?: string[];
+    replicas?: number;
+    freeze?: boolean;
+  }) => fetchJSONBody<AtlasPlan>("/v1/atlas/simulate", "POST", body),
+  drainAtlasPool: (pool: string, reason: string, ttl?: string) =>
+    fetchJSONBody<unknown>(
+      `/v1/atlas/pools/${encodeURIComponent(pool)}/drain`,
+      "POST",
+      { reason, ...(ttl ? { ttl } : {}) }
+    ),
+  restoreAtlasPool: (pool: string) =>
+    fetchJSONBody<unknown>(
+      `/v1/atlas/pools/${encodeURIComponent(pool)}/restore`,
+      "POST",
+      {}
+    ),
+  freezeAtlas: (reason: string, partition?: string) =>
+    fetchJSONBody<unknown>("/v1/atlas/freeze", "POST", {
+      reason,
+      ...(partition ? { partition } : {}),
+    }),
+  unfreezeAtlas: (partition?: string) =>
+    fetchJSONBody<unknown>("/v1/atlas/unfreeze", "POST", {
+      ...(partition ? { partition } : {}),
+    }),
 };export interface ErrorIssue {
   id: string;
   tenant: string;

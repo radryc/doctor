@@ -55,7 +55,7 @@ func TestFCBIncidentUsesRuntimeBackendAndTarget(t *testing.T) {
 	}))
 	defer server.Close()
 
-	dispatcher := &Dispatcher{FCB: delivery.FCBConfig{
+	dispatcher := &Dispatcher{URLPolicy: allowLoopbackDeliveryPolicy(), FCB: delivery.FCBConfig{
 		Enabled:    true,
 		BackendURL: server.URL,
 	}}
@@ -80,7 +80,7 @@ func TestTeamsIncidentCardPayload(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	dispatcher := &Dispatcher{}
+	dispatcher := &Dispatcher{URLPolicy: allowLoopbackDeliveryPolicy()}
 	err := dispatcher.sendEvent(context.Background(), Receiver{Name: "teams", Type: "teams", URL: server.URL}, testEvent())
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestTeamsAlertPayload(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	dispatcher := &Dispatcher{}
+	dispatcher := &Dispatcher{URLPolicy: allowLoopbackDeliveryPolicy()}
 	alert := Alert{
 		Fingerprint: "fp-1",
 		Source:      "test",
@@ -132,7 +132,7 @@ func TestZoomIncidentPayload(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	dispatcher := &Dispatcher{}
+	dispatcher := &Dispatcher{URLPolicy: allowLoopbackDeliveryPolicy()}
 	if err := dispatcher.sendEvent(context.Background(), Receiver{Name: "zoom", Type: "zoom", URL: server.URL}, testEvent()); err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestWebhookIncidentPayloadHasSchema(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	dispatcher := &Dispatcher{}
+	dispatcher := &Dispatcher{URLPolicy: allowLoopbackDeliveryPolicy()}
 	if err := dispatcher.sendEvent(context.Background(), Receiver{Name: "hook", Type: "webhook", URL: server.URL}, testEvent()); err != nil {
 		t.Fatal(err)
 	}

@@ -63,7 +63,7 @@ func TestSentinelProxyRoutesAlertmanagerAPI(t *testing.T) {
 	}))
 	defer sentinel.Close()
 
-	svc := &Service{}
+	svc := allowOperationalForTest(&Service{})
 	svc.SetSentinelURL(sentinel.URL)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v2/alerts", nil)
@@ -155,7 +155,7 @@ func TestSentinelProxyRoutesSLOs(t *testing.T) {
 	}))
 	defer sentinel.Close()
 
-	svc := &Service{}
+	svc := allowOperationalForTest(&Service{})
 	svc.SetSentinelURL(sentinel.URL)
 	req := httptest.NewRequest(http.MethodGet, "/v1/slos?tenant=default&partition=payments", nil)
 	rec := httptest.NewRecorder()
