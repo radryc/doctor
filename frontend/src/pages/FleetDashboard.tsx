@@ -166,12 +166,12 @@ function KpiCard({
           : "text-gray-100";
   return (
     <div className="rounded-xl border border-dark-600 bg-dark-800 p-4">
-      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">
+      <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.14em] text-gray-500">
         <Icon size={13} />
         {label}
       </div>
       <p className={`mt-2 text-2xl font-bold tabular-nums ${color}`}>{value}</p>
-      <p className="mt-0.5 text-[11px] text-gray-500">{sub}</p>
+      <p className="mt-0.5 text-[12px] text-gray-500">{sub}</p>
     </div>
   );
 }
@@ -523,12 +523,8 @@ export default function FleetDashboard() {
         {overview && (
           <div
             className={
-              "flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm " +
-              (overallTone === "critical"
-                ? "border-rose-500/30 bg-rose-500/10 text-rose-200"
-                : overallTone === "attention"
-                  ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
-                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200")
+              "fleet-banner flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm fleet-banner--" +
+              (overallTone === "critical" ? "critical" : overallTone === "attention" ? "attention" : "healthy")
             }
           >
             {overallTone === "healthy" ? <CheckCircle size={16} /> : <AlertTriangle size={16} />}
@@ -539,7 +535,7 @@ export default function FleetDashboard() {
                   ? `${failingAssets} asset${failingAssets === 1 ? "" : "s"} failing across ${failingPartitions} partition${failingPartitions === 1 ? "" : "s"}`
                   : `${attentionAssets} asset${attentionAssets === 1 ? "" : "s"} need attention across ${attentionPartitions} partition${attentionPartitions === 1 ? "" : "s"}`}
             </span>
-            <span className="text-xs opacity-75">
+            <span className="text-xs">
               {overallTone === "healthy"
                 ? "No failing or drifted assets in the current snapshot."
                 : "Open a partition below to inspect its intents and assets."}
@@ -595,7 +591,7 @@ export default function FleetDashboard() {
             </button>
           </div>
 
-          <span className="ml-auto text-[11px] text-gray-500">
+          <span className="ml-auto text-[12px] text-gray-500">
             Showing {sortedPartitions.length}/{fleetPartitions.length} partitions · {shownAssets} assets
           </span>
         </div>

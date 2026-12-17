@@ -67,7 +67,7 @@
   color: var(--strata-text-tertiary, #8b9bb0);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .slo-table__row:last-child {
@@ -82,7 +82,7 @@
 .slo-table__row small {
   display: block;
   color: var(--strata-text-tertiary, #8b9bb0);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .slo-state {
@@ -92,7 +92,7 @@
   border-radius: 999px;
   border: 1px solid var(--strata-border, #263241);
   padding: 0.1rem 0.45rem;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-transform: lowercase;
   white-space: nowrap;
 }
@@ -129,7 +129,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--strata-text-tertiary, #8b9bb0);
 }
 
@@ -198,7 +198,7 @@
 .slo-hint {
   margin: 0;
   color: var(--strata-text-tertiary, #8b9bb0);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .slo-notice {
@@ -348,7 +348,7 @@
 
 .slo-detail__cards span {
   color: var(--strata-text-tertiary, #8b9bb0);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -359,7 +359,7 @@
 
 .slo-detail__cards small {
   color: var(--strata-text-tertiary, #6b7c90);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .slo-chart {
@@ -390,7 +390,7 @@
 .slo-chart header span,
 .slo-timeline header span {
   color: var(--strata-text-tertiary, #8b9bb0);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .slo-chart__body {
@@ -452,11 +452,11 @@
 .slo-timeline p {
   margin: 0.15rem 0 0;
   color: var(--strata-text-tertiary, #8b9bb0);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .slo-timeline__related {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--strata-critical);

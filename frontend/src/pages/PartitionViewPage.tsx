@@ -166,7 +166,7 @@ export default function PartitionViewPage() {
       <header className="shrink-0 border-b border-dark-600 app-header-glow">
         <div className="px-6 py-4 flex items-center justify-between gap-4">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.22em] text-accent-cyan/80 font-semibold">Topology</p>
+            <p className="text-[12px] uppercase tracking-[0.22em] text-accent-cyan/80 font-semibold">Topology</p>
             <h1 className="text-2xl font-bold text-gray-100 mt-1">Partition: {partitionName}</h1>
             <p className="text-xs text-gray-500 mt-1">
               {loading ? "Synchronizing partition state..." : `Synced at ${refreshedAt.toLocaleTimeString()}`}

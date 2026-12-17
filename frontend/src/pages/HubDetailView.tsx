@@ -439,7 +439,7 @@ export default function HubDetailView({
             <ArrowLeft size={14} /> Fleet
           </button>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--strata-accent-text)]">Traffic & recovery</p>
+            <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[var(--strata-accent-text)]">Traffic & recovery</p>
             <h1 className="mt-1 text-xl font-semibold">
               {asset.partition} <span className="text-slate-600">/</span> {asset.intent} <span className="text-slate-600">/</span> {asset.name}
             </h1>
@@ -454,7 +454,7 @@ export default function HubDetailView({
               key={minutes}
               type="button"
               onClick={() => onRangeChange(minutes)}
-              className={`rounded border px-2 py-1 text-[11px] ${
+              className={`rounded border px-2 py-1 text-[12px] ${
                 rangeMinutes === minutes
                   ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
                   : "border-slate-700 bg-slate-900 text-slate-400 hover:bg-slate-800"
@@ -471,36 +471,36 @@ export default function HubDetailView({
 
       <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-          <div className="text-[9px] uppercase tracking-wide text-slate-500">RTO</div>
+          <div className="text-[12px] uppercase tracking-wide text-slate-500">RTO</div>
           <div className={`mt-1 text-sm font-bold uppercase ${rtoState === "breached" ? "text-rose-300" : rtoState === "at-risk" ? "text-amber-300" : "text-emerald-300"}`}>
             {rtoState === "within" ? "within target" : rtoState === "at-risk" ? "at risk" : "breached"}
           </div>
-          <div className="text-[10px] text-slate-500">target {formatDurationMs(rtoTarget)}</div>
+          <div className="text-[12px] text-slate-500">target {formatDurationMs(rtoTarget)}</div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-          <div className="flex items-center gap-1 text-[9px] uppercase tracking-wide text-slate-500"><Clock3 size={10} /> current outage</div>
+          <div className="flex items-center gap-1 text-[12px] uppercase tracking-wide text-slate-500"><Clock3 size={10} /> current outage</div>
           <div className={`mt-1 text-sm font-bold ${rto.currentOutageMs > 0 ? "text-rose-300" : "text-slate-100"}`}>{formatDurationMs(rto.currentOutageMs)}</div>
-          <div className="text-[10px] text-slate-500">{rto.open.length} open</div>
+          <div className="text-[12px] text-slate-500">{rto.open.length} open</div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-          <div className="flex items-center gap-1 text-[9px] uppercase tracking-wide text-slate-500"><Timer size={10} /> p95 recovery</div>
+          <div className="flex items-center gap-1 text-[12px] uppercase tracking-wide text-slate-500"><Timer size={10} /> p95 recovery</div>
           <div className="mt-1 text-sm font-bold text-slate-100">{formatDurationMs(rto.p95)}</div>
-          <div className="text-[10px] text-slate-500">{rto.completed.length} completed</div>
+          <div className="text-[12px] text-slate-500">{rto.completed.length} completed</div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-          <div className="flex items-center gap-1 text-[9px] uppercase tracking-wide text-slate-500"><AlertTriangle size={10} /> firing alerts</div>
+          <div className="flex items-center gap-1 text-[12px] uppercase tracking-wide text-slate-500"><AlertTriangle size={10} /> firing alerts</div>
           <div className={`mt-1 text-sm font-bold ${activeAlerts.length > 0 ? "text-rose-300" : "text-emerald-300"}`}>{activeAlerts.length}</div>
-          <button type="button" onClick={() => openAlerts()} className="text-[10px] text-slate-500 hover:text-slate-300">open inbox →</button>
+          <button type="button" onClick={() => openAlerts()} className="text-[12px] text-slate-500 hover:text-slate-300">open inbox →</button>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-          <div className="text-[9px] uppercase tracking-wide text-slate-500">assets</div>
+          <div className="text-[12px] uppercase tracking-wide text-slate-500">assets</div>
           <div className="mt-1 text-sm font-bold text-slate-100">{counts.healthy + counts.degraded + counts.critical}</div>
-          <div className="text-[10px] text-slate-500">{counts.critical} critical · {counts.degraded} degraded</div>
+          <div className="text-[12px] text-slate-500">{counts.critical} critical · {counts.degraded} degraded</div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-          <div className="text-[9px] uppercase tracking-wide text-slate-500">traffic paths</div>
+          <div className="text-[12px] uppercase tracking-wide text-slate-500">traffic paths</div>
           <div className="mt-1 text-sm font-bold text-sky-300">{trafficPaths.length}</div>
-          <div className="text-[10px] text-slate-500">{explicitEdges ? "measured edges" : "inferred from nodes"}</div>
+          <div className="text-[12px] text-slate-500">{explicitEdges ? "measured edges" : "inferred from nodes"}</div>
         </div>
       </div>
 
@@ -511,7 +511,7 @@ export default function HubDetailView({
           <span className="text-rose-200/80">
             longest open: {rto.open.map((incident) => incident.asset || incident.intent || incident.key).join(", ")}
           </span>
-          <button type="button" onClick={() => openAlerts()} className="ml-auto rounded border border-rose-400/40 px-2 py-0.5 text-[11px] hover:bg-rose-500/15">
+          <button type="button" onClick={() => openAlerts()} className="ml-auto rounded border border-rose-400/40 px-2 py-0.5 text-[12px] hover:bg-rose-500/15">
             Open alerts
           </button>
         </div>
@@ -525,11 +525,11 @@ export default function HubDetailView({
                 <h2 className="flex items-center gap-2 text-sm font-semibold">
                   <Waypoints size={15} className="text-sky-400" /> Traffic between intents and assets
                 </h2>
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[12px] text-slate-500">
                   Click a node to inspect it. Edge width follows request rate; dashed edges are intent membership.
                 </p>
               </div>
-              <span className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">{trafficStatus}</span>
+              <span className="rounded border border-slate-700 px-2 py-0.5 text-[12px] text-slate-400">{trafficStatus}</span>
             </div>
             <div className="mt-3">
               <TrafficGraph
@@ -545,12 +545,12 @@ export default function HubDetailView({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="flex items-center gap-2 text-sm font-semibold"><Activity size={15} className="text-sky-400" /> Traffic paths</h2>
-                <p className="mt-1 text-[11px] text-slate-500">Top dependency edges by request rate in the last five minutes.</p>
+                <p className="mt-1 text-[12px] text-slate-500">Top dependency edges by request rate in the last five minutes.</p>
               </div>
             </div>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="text-[10px] uppercase tracking-wide text-slate-500">
+                <thead className="text-[12px] uppercase tracking-wide text-slate-500">
                   <tr><th className="px-2 py-1.5">From</th><th className="px-2 py-1.5">To</th><th className="px-2 py-1.5">Relation</th><th className="px-2 py-1.5 text-right">RPS</th><th className="px-2 py-1.5">Source</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
@@ -570,7 +570,7 @@ export default function HubDetailView({
                         </td>
                         <td className="px-2 py-1.5 text-slate-500">{edge.relation || "depends_on"}</td>
                         <td className="px-2 py-1.5 text-right font-mono text-sky-300">{edge.rps.toFixed(2)}</td>
-                        <td className="px-2 py-1.5 text-[10px] text-slate-500">{edge.inferred ? "inferred" : "measured"}</td>
+                        <td className="px-2 py-1.5 text-[12px] text-slate-500">{edge.inferred ? "inferred" : "measured"}</td>
                       </tr>
                     );
                   })}
@@ -586,7 +586,7 @@ export default function HubDetailView({
             <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">Latency (p95 / p99)</h2>
-                <span className="text-[10px] text-slate-500">{telemetryStatus}</span>
+                <span className="text-[12px] text-slate-500">{telemetryStatus}</span>
               </div>
               <div className="mt-3 h-44">
                 {telemetry.length === 0 ? (
@@ -599,12 +599,12 @@ export default function HubDetailView({
                   />
                 )}
               </div>
-              <div className="mt-1 text-[10px] text-slate-600">source: {metricSource}</div>
+              <div className="mt-1 text-[12px] text-slate-600">source: {metricSource}</div>
             </section>
             <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">Throughput (RPS)</h2>
-                <span className="text-[10px] text-slate-500">{minutesLabel(rangeMinutes)}</span>
+                <span className="text-[12px] text-slate-500">{minutesLabel(rangeMinutes)}</span>
               </div>
               <div className="mt-3 h-44">
                 {telemetry.length === 0 ? (
@@ -623,7 +623,7 @@ export default function HubDetailView({
           <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Recent traces</h2>
-              <span className="text-[10px] text-slate-500">{traceStatus}</span>
+              <span className="text-[12px] text-slate-500">{traceStatus}</span>
             </div>
             <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[220px_minmax(0,1fr)]">
               <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
@@ -635,14 +635,14 @@ export default function HubDetailView({
                       key={trace.trace_id}
                       type="button"
                       onClick={() => void openTrace(trace)}
-                      className={`w-full rounded border px-2 py-1.5 text-left text-[11px] ${
+                      className={`w-full rounded border px-2 py-1.5 text-left text-[12px] ${
                         selectedTrace?.trace_id === trace.trace_id
                           ? "border-sky-400/60 bg-sky-500/15 text-sky-200"
                           : "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-900"
                       }`}
                     >
                       <div className="truncate">{trace.service || "unknown-service"}</div>
-                      <div className="truncate font-mono text-[9px] text-slate-500">{trace.trace_id}</div>
+                      <div className="truncate font-mono text-[12px] text-slate-500">{trace.trace_id}</div>
                     </button>
                   ))
                 )}
@@ -664,7 +664,7 @@ export default function HubDetailView({
           <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold"><AlertTriangle size={15} className="text-rose-400" /> Firing alerts</h2>
-              <span className="text-[10px] text-slate-500">{alertsStatus}</span>
+              <span className="text-[12px] text-slate-500">{alertsStatus}</span>
             </div>
             <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-1">
               {activeAlerts.slice(0, 12).map((alert) => (
@@ -674,10 +674,10 @@ export default function HubDetailView({
                   onClick={() => openAlerts(alert.fingerprint)}
                   className="flex w-full items-start gap-2 rounded border border-slate-800 bg-slate-950/70 px-2 py-1.5 text-left hover:border-rose-500/40"
                 >
-                  <span className={`mt-0.5 rounded border px-1 text-[9px] uppercase ${alertSeverityClass(alert.severity)}`}>{alert.severity}</span>
+                  <span className={`mt-0.5 rounded border px-1 text-[12px] uppercase ${alertSeverityClass(alert.severity)}`}>{alert.severity}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] text-slate-200">{alert.labels.alertname || alert.fingerprint.slice(0, 10)}</span>
-                    <span className="block truncate text-[10px] text-slate-500">{alert.annotations?.summary || alert.status}</span>
+                    <span className="block truncate text-[12px] text-slate-200">{alert.labels.alertname || alert.fingerprint.slice(0, 10)}</span>
+                    <span className="block truncate text-[12px] text-slate-500">{alert.annotations?.summary || alert.status}</span>
                   </span>
                   <ExternalLink size={11} className="mt-0.5 shrink-0 text-slate-500" />
                 </button>
@@ -686,7 +686,7 @@ export default function HubDetailView({
                 <p className="flex items-center gap-2 text-xs text-emerald-300"><CheckCircle2 size={13} /> No firing alerts for this partition.</p>
               )}
             </div>
-            <button type="button" onClick={() => openAlerts()} className="mt-2 w-full rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-400 hover:bg-slate-800">
+            <button type="button" onClick={() => openAlerts()} className="mt-2 w-full rounded border border-slate-700 px-2 py-1 text-[12px] text-slate-400 hover:bg-slate-800">
               Open alert inbox
             </button>
           </section>
@@ -695,13 +695,13 @@ export default function HubDetailView({
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold"><Server size={15} className="text-sky-400" /> Selected node</h2>
               {focusNode && (
-                <span className={`rounded border px-1.5 py-0.5 text-[9px] uppercase ${statusClass(focusStatus)}`}>
+                <span className={`rounded border px-1.5 py-0.5 text-[12px] uppercase ${statusClass(focusStatus)}`}>
                   {focusStatus}
                 </span>
               )}
             </div>
             {focusNode ? (
-              <div className="mt-2 space-y-1 text-[11px]">
+              <div className="mt-2 space-y-1 text-[12px]">
                 <div className="text-sm font-semibold text-slate-100">{focusNode.name}</div>
                 <div className="truncate text-slate-500">{focusNode.id}</div>
                 <div className="text-slate-500">intent: {focusNode.intent || "unknown"}</div>
@@ -710,7 +710,7 @@ export default function HubDetailView({
                   {selectedNodeAlerts.length > 0 ? `${selectedNodeAlerts.length} firing alert(s)` : "no firing alerts"}
                 </div>
                 {selectedNodeAlerts.length > 0 && (
-                  <button type="button" onClick={() => openAlerts(selectedNodeAlerts[0]?.fingerprint)} className="mt-1 rounded border border-rose-500/40 px-2 py-0.5 text-[10px] text-rose-300 hover:bg-rose-500/10">
+                  <button type="button" onClick={() => openAlerts(selectedNodeAlerts[0]?.fingerprint)} className="mt-1 rounded border border-rose-500/40 px-2 py-0.5 text-[12px] text-rose-300 hover:bg-rose-500/10">
                     Inspect alert
                   </button>
                 )}
@@ -725,11 +725,11 @@ export default function HubDetailView({
             <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">
               {events.slice(0, 10).map((event, index) => (
                 <div key={`${event.timestamp || "na"}-${index}`} className="rounded border border-slate-800 bg-slate-950/70 px-2 py-1.5">
-                  <div className="flex items-center gap-2 text-[10px]">
+                  <div className="flex items-center gap-2 text-[12px]">
                     <span className="truncate font-mono text-slate-400">{event.kind || event.status || "event"}</span>
                     <span className="ml-auto shrink-0 text-slate-600">{event.timestamp ? new Date(event.timestamp).toLocaleTimeString() : ""}</span>
                   </div>
-                  <div className="truncate text-[10px] text-slate-500">{event.asset || event.intent || "component"} · {event.message || event.status || "—"}</div>
+                  <div className="truncate text-[12px] text-slate-500">{event.asset || event.intent || "component"} · {event.message || event.status || "—"}</div>
                 </div>
               ))}
               {events.length === 0 && <p className="text-xs text-slate-500">No events for this window.</p>}
@@ -737,7 +737,7 @@ export default function HubDetailView({
           </section>
 
           {health?.overall_health?.level && (
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-[11px] text-slate-500">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-[12px] text-slate-500">
               Guardian health: <span className="font-semibold text-slate-300">{health.overall_health.level}</span>
               {health.overall_health.reason ? ` · ${health.overall_health.reason}` : ""}
             </div>

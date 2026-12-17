@@ -174,7 +174,7 @@ export default function TraceFlow({ spans }: TraceFlowProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500">
+      <div className="flex flex-wrap items-center gap-3 text-[12px] text-slate-500">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: healthColor("healthy") }} />
           OK
@@ -265,7 +265,7 @@ export default function TraceFlow({ spans }: TraceFlowProps) {
       </div>
 
       {selected ? (
-        <div className="border border-slate-800 bg-slate-950/60 p-3 text-[11px]">
+        <div className="border border-slate-800 bg-slate-950/60 p-3 text-[12px]">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: healthColor(selected.health) }} />
             <span className="font-semibold text-slate-200">{selected.span.service || "span"}</span>
@@ -279,7 +279,7 @@ export default function TraceFlow({ spans }: TraceFlowProps) {
             <div><span className="text-slate-600">start</span> {selected.span.start_time || "—"}</div>
           </div>
           {selected.span.attributes && Object.keys(selected.span.attributes).length > 0 ? (
-            <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-0.5 max-h-32 overflow-y-auto font-mono text-[10px]">
+            <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-0.5 max-h-32 overflow-y-auto font-mono text-[12px]">
               {Object.entries(selected.span.attributes)
                 .filter(([key]) => !key.startsWith("process.") && !key.startsWith("host.") && key !== "service")
                 .slice(0, 16)

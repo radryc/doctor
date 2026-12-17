@@ -109,7 +109,7 @@ export default function ErrorsPage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <section className="rounded-lg border border-slate-800 bg-slate-900/50">
-          <div className="flex items-center gap-3 border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">
+          <div className="flex items-center gap-3 border-b border-slate-800 px-4 py-2 text-[12px] text-slate-400">
             <span>{counts.open} open</span>
             <span>{counts.resolved} resolved</span>
             <span>{counts.ignored} ignored</span>
@@ -131,13 +131,13 @@ export default function ErrorsPage() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate text-xs font-medium text-slate-200">{issue.type || issue.id}</span>
-                    {issue.regression && <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">regression</span>}
+                    {issue.regression && <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[12px] text-amber-300">regression</span>}
                   </span>
-                  <span className="mt-0.5 block text-[10px] text-slate-500">
+                  <span className="mt-0.5 block text-[12px] text-slate-500">
                     {issue.service || "unknown service"} · {issue.count} events · last {new Date(issue.lastSeen).toLocaleString()}
                   </span>
                 </span>
-                <span className={`rounded px-2 py-0.5 text-[10px] ${statusClasses[issue.status]}`}>{issue.status}</span>
+                <span className={`rounded px-2 py-0.5 text-[12px] ${statusClasses[issue.status]}`}>{issue.status}</span>
               </button>
             ))}
           </div>
@@ -149,9 +149,9 @@ export default function ErrorsPage() {
             <div className="space-y-4">
               <div>
                 <h2 className="text-sm font-semibold text-slate-100">{selected.type}</h2>
-                <p className="mt-1 font-mono text-[10px] text-slate-500">{selected.fingerprint}</p>
+                <p className="mt-1 font-mono text-[12px] text-slate-500">{selected.fingerprint}</p>
               </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11.5px]">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
                 <dt className="text-slate-500">Status</dt>
                 <dd className={statusClasses[selected.status] + " w-fit rounded px-1.5"}>{selected.status}</dd>
                 <dt className="text-slate-500">Service</dt><dd className="text-slate-300">{selected.service || "—"}</dd>

@@ -95,19 +95,19 @@ export default function LogTraceRuleBuilder({
 
   return (
     <div className="space-y-3">
-      <label className="block text-[11px] text-slate-400">
+      <label className="block text-[12px] text-slate-400">
         {kind === "trace" ? "TraceQL query" : "Log selector"}
         <textarea
           value={kind === "trace" ? trace.query : log.selector}
           onChange={(event) => update(kind === "trace" ? { query: event.target.value } : { selector: event.target.value })}
-          className="mt-1 h-20 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[11px] text-slate-300"
+          className="mt-1 h-20 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[12px] text-slate-300"
           spellCheck={false}
           placeholder={kind === "trace" ? '{ status = error }' : '{service="api"} |= "error"'}
         />
       </label>
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
-        <label className="block text-[11px] text-slate-400">
+        <label className="block text-[12px] text-slate-400">
           Condition
           <select
             value={condition.type}
@@ -119,7 +119,7 @@ export default function LogTraceRuleBuilder({
             <option value="absent">absent</option>
           </select>
         </label>
-        <label className="block text-[11px] text-slate-400">
+        <label className="block text-[12px] text-slate-400">
           Operator
           <select
             value={condition.operator || "gt"}
@@ -132,7 +132,7 @@ export default function LogTraceRuleBuilder({
             ))}
           </select>
         </label>
-        <label className="block text-[11px] text-slate-400">
+        <label className="block text-[12px] text-slate-400">
           Threshold
           <input
             type="number"
@@ -143,7 +143,7 @@ export default function LogTraceRuleBuilder({
             className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs disabled:opacity-50"
           />
         </label>
-        <label className="block text-[11px] text-slate-400">
+        <label className="block text-[12px] text-slate-400">
           Window
           <input
             value={spec.window ?? "5m"}
@@ -154,7 +154,7 @@ export default function LogTraceRuleBuilder({
         </label>
       </div>
 
-      <label className="block text-[11px] text-slate-400">
+      <label className="block text-[12px] text-slate-400">
         Label allowlist (comma separated)
         <input
           value={(spec.labelAllowlist ?? []).join(", ")}
@@ -171,7 +171,7 @@ export default function LogTraceRuleBuilder({
           <Play size={12} /> {previewing ? "Running…" : "Run preview"}
         </button>
         {preview && (
-          <span className={`rounded border px-2 py-0.5 text-[10px] ${
+          <span className={`rounded border px-2 py-0.5 text-[12px] ${
             preview.wouldFire
               ? "border-rose-500/40 bg-rose-500/10 text-rose-300"
               : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
@@ -179,10 +179,10 @@ export default function LogTraceRuleBuilder({
             {preview.wouldFire ? "would fire" : "would not fire"} · value {preview.value ?? "0"}
           </span>
         )}
-        {previewError && <span className="text-[10px] text-rose-300">{previewError}</span>}
+        {previewError && <span className="text-[12px] text-rose-300">{previewError}</span>}
       </div>
 
-      <p className="text-[10px] text-slate-500">
+      <p className="text-[12px] text-slate-500">
         v1 supports count, rate, and absent. `trace_id`, `span_id`, `user_id`, and free-text
         labels are rejected; promote at most 12 low-cardinality labels.
       </p>

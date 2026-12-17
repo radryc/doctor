@@ -36,7 +36,7 @@ const DATASET_HELP: Record<Dataset, string> = {
 function SyntaxHelp() {
   const code = "rounded bg-slate-800/70 px-1 py-0.5 font-mono text-slate-200";
   return (
-    <details className="mt-3 rounded-lg border border-slate-700/50 bg-slate-950/50 px-3 py-2 text-[11px] leading-5 text-slate-400">
+    <details className="mt-3 rounded-lg border border-slate-700/50 bg-slate-950/50 px-3 py-2 text-[12px] leading-5 text-slate-400">
       <summary className="cursor-pointer select-none font-medium text-slate-300">Syntax help</summary>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <div>
@@ -72,7 +72,7 @@ function SyntaxHelp() {
         </div>
         <div>
           <p className="font-semibold text-slate-300">Counting rows</p>
-          <pre className="mt-1 overflow-x-auto rounded bg-slate-950/80 p-2 font-mono text-[10px] leading-4 text-slate-300">{`SELECT service, level, count(*) AS rows
+          <pre className="mt-1 overflow-x-auto rounded bg-slate-950/80 p-2 font-mono text-[12px] leading-4 text-slate-300">{`SELECT service, level, count(*) AS rows
 FROM logs
 WHERE service ILIKE '%gcp%'
 GROUP BY service, level
@@ -181,14 +181,14 @@ export default function SqlPage() {
       <div className="mx-auto max-w-[1500px] space-y-4">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--strata-accent-text)]">SQL</p>
+            <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--strata-accent-text)]">SQL</p>
             <h1 className="mt-1 text-xl font-semibold">SQL console</h1>
             <p className="mt-1 max-w-3xl text-xs text-slate-400">
               Read-only SQL over the MonoFS telemetry backend. Queries run on the configured engine
               (DuckDB/Parquet or ClickHouse) and are filtered to your visible partitions.
             </p>
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-400">
+          <div className="flex items-center gap-2 text-[12px] text-slate-400">
             <ShieldCheck size={14} className="text-emerald-400" />
             RBAC enforced by Doctor and MonoFS
           </div>
@@ -209,7 +209,8 @@ export default function SqlPage() {
             <select
               value={rangeMs}
               onChange={(event) => setRangeMs(Number(event.target.value))}
-              className="rounded-lg border border-slate-700/50 bg-slate-950/50 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-cyan-500/60"
+              style={{ width: "auto" }}
+              className="shrink-0 rounded-lg border border-slate-700/50 bg-slate-950/50 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-cyan-500/60"
               aria-label="Query time range"
             >
               {RANGE_OPTIONS.map((option) => (
@@ -219,14 +220,15 @@ export default function SqlPage() {
             <select
               value={limit}
               onChange={(event) => setLimit(Number(event.target.value))}
-              className="rounded-lg border border-slate-700/50 bg-slate-950/50 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-cyan-500/60"
+              style={{ width: "auto" }}
+              className="shrink-0 rounded-lg border border-slate-700/50 bg-slate-950/50 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-cyan-500/60"
               aria-label="Row limit"
             >
               {[100, 500, 1000, 5000].map((value) => (
                 <option key={value} value={value}>{value} rows</option>
               ))}
             </select>
-            <span className="ml-auto text-[11px] text-slate-500">⌘/Ctrl + Enter to run</span>
+            <span className="ml-auto text-[12px] text-slate-500">⌘/Ctrl + Enter to run</span>
             <button
               type="button"
               onClick={() => void run()}
@@ -243,11 +245,11 @@ export default function SqlPage() {
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
             spellCheck={false}
-            rows={14}
+            rows={response ? 14 : 9}
             className="mt-3 w-full resize-y rounded-lg border border-slate-700/50 bg-slate-950/80 p-3 font-mono text-[12px] leading-5 text-slate-200 outline-none focus:border-cyan-500/60"
             aria-label="SQL query"
           />
-          <p className="mt-2 text-[11px] text-slate-500">{DATASET_HELP[dataset]}</p>
+          <p className="mt-2 text-[12px] text-slate-500">{DATASET_HELP[dataset]}</p>
           <SyntaxHelp />
         </section>
 
@@ -265,20 +267,20 @@ export default function SqlPage() {
                 <Database size={15} className="text-cyan-400" />
                 Results
               </div>
-              <span className="rounded-full border border-slate-700/50 bg-slate-800/40 px-2 py-0.5 text-[10px] text-slate-400">
+              <span className="rounded-full border border-slate-700/50 bg-slate-800/40 px-2 py-0.5 text-[12px] text-slate-400">
                 {nodes.length} node{nodes.length === 1 ? "" : "s"}
               </span>
-              <span className="rounded-full border border-slate-700/50 bg-slate-800/40 px-2 py-0.5 text-[10px] text-slate-400">
+              <span className="rounded-full border border-slate-700/50 bg-slate-800/40 px-2 py-0.5 text-[12px] text-slate-400">
                 {totalRows.toLocaleString()} rows
               </span>
               {failedNodes > 0 && (
-                <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-300">
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[12px] text-amber-300">
                   {failedNodes} node{failedNodes === 1 ? "" : "s"} failed
                 </span>
               )}
               {response.restricted && (
                 <span
-                  className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300"
+                  className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[12px] text-emerald-300"
                   title={response.visible_partitions?.join(", ") || "No visible partitions"}
                 >
                   {response.visible_partitions?.length
@@ -289,7 +291,7 @@ export default function SqlPage() {
               <button
                 type="button"
                 onClick={() => void run()}
-                className="ml-auto inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200"
+                className="ml-auto inline-flex items-center gap-1 text-[12px] text-slate-400 hover:text-slate-200"
               >
                 <RefreshCw size={12} /> Re-run
               </button>
@@ -305,7 +307,7 @@ export default function SqlPage() {
                       key={`${node.node_id}-${index}`}
                       type="button"
                       onClick={() => setSelectedNode(index)}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] ${
                         selectedNode === index
                           ? "bg-cyan-500/15 text-[var(--strata-accent-text)]"
                           : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
@@ -325,7 +327,7 @@ export default function SqlPage() {
                   </div>
                 ) : activeResult ? (
                   <div>
-                    <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-[11px] text-slate-400">
+                    <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-[12px] text-slate-400">
                       <span>{activeResult.row_count.toLocaleString()} rows</span>
                       <span>{activeResult.duration_ms} ms</span>
                       {activeResult.truncated && (
@@ -364,7 +366,7 @@ export default function SqlPage() {
           </section>
         )}
 
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[12px] text-slate-500">
           Results are per MonoFS node. With the local logengine, chunks are shard-local and aggregate
           functions return partial values per node; with ClickHouse, results come from one node because
           the tables are shared. Use the Logs, Metrics, or Traces pages for globally merged queries.

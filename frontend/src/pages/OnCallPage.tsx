@@ -299,14 +299,14 @@ export default function OnCallPage() {
     <div className="p-6 space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-primary">Operations</p>
+          <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-primary">Operations</p>
           <h1 className="text-[22px] font-bold tracking-tight text-slate-100">On-call</h1>
           <p className="text-[13px] text-slate-400">
             Who is on call now, rotation schedules, and overrides for a partition.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-[11px] text-slate-500" htmlFor="oncallPartition">Partition</label>
+          <label className="text-[12px] text-slate-500" htmlFor="oncallPartition">Partition</label>
           <select
             id="oncallPartition"
             value={partition}
@@ -330,23 +330,23 @@ export default function OnCallPage() {
             <UserCheck size={18} />
           </span>
           <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-wide text-slate-500">On call now</div>
+            <div className="text-[12px] uppercase tracking-wide text-slate-500">On call now</div>
             <div className="text-lg font-semibold text-slate-100">
               {resolution?.user || "No rotation covers this time"}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[12px] text-slate-400">
               {resolution
                 ? `${resolution.source}${resolution.schedule ? ` · ${resolution.schedule}` : ""}${resolution.rotation ? ` · ${resolution.rotation}` : ""}${resolution.override ? ` · override ${resolution.override}` : ""}`
                 : "Resolve to see the current target"}
             </div>
           </div>
           {resolution?.degraded && (
-            <span className="ml-auto rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-300">
+            <span className="ml-auto rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[12px] text-amber-300">
               provider degraded
             </span>
           )}
         </div>
-        {resolution?.detail && <p className="mt-2 text-[11px] text-slate-500">{resolution.detail}</p>}
+        {resolution?.detail && <p className="mt-2 text-[12px] text-slate-500">{resolution.detail}</p>}
       </section>
 
       <div className="grid gap-5 xl:grid-cols-2">
@@ -354,7 +354,7 @@ export default function OnCallPage() {
           <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-100">Schedules</h2>
-              <p className="text-[11px] text-slate-500">Rotations and follow-the-sun layers.</p>
+              <p className="text-[12px] text-slate-500">Rotations and follow-the-sun layers.</p>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" className="btn text-xs" onClick={() => setImportOpen((open) => !open)}>
@@ -392,7 +392,7 @@ export default function OnCallPage() {
                 />
               </div>
               <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-[11px] text-slate-400">
+                <label className="flex items-center gap-2 text-[12px] text-slate-400">
                   <input type="checkbox" checked={importDryRun} onChange={(event) => setImportDryRun(event.target.checked)} />
                   Preview only (do not write)
                 </label>
@@ -414,7 +414,7 @@ export default function OnCallPage() {
                 <CalendarClock size={15} className="text-slate-500" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-medium text-slate-200">{schedule.name || schedule.id}</span>
-                  <span className="block text-[10px] text-slate-500">
+                  <span className="block text-[12px] text-slate-500">
                     {schedule.id} · {schedule.timezone || "UTC"} · {(schedule.rotations ?? []).length} rotations
                   </span>
                 </span>
@@ -451,12 +451,12 @@ export default function OnCallPage() {
                   className="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs"
                 />
               </div>
-              <label className="block text-[11px] text-slate-400">
+              <label className="block text-[12px] text-slate-400">
                 Rotations (JSON)
                 <textarea
                   value={rotationText}
                   onChange={(event) => setRotationText(event.target.value)}
-                  className="mt-1 h-40 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[11px] text-slate-300"
+                  className="mt-1 h-40 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[12px] text-slate-300"
                   spellCheck={false}
                 />
               </label>
@@ -474,7 +474,7 @@ export default function OnCallPage() {
           <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-100">Overrides</h2>
-              <p className="text-[11px] text-slate-500">Temporary replacements for a schedule.</p>
+              <p className="text-[12px] text-slate-500">Temporary replacements for a schedule.</p>
             </div>
             <button type="button" className="btn text-xs" onClick={() => setOverrideDraft(blankOverride(partition))}>
               <Plus size={12} /> New override
@@ -487,10 +487,10 @@ export default function OnCallPage() {
                 <PauseCircle size={15} className="mt-0.5 text-slate-500" />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-medium text-slate-200">{override.user} · {override.schedule}</div>
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-[12px] text-slate-500">
                     {new Date(override.from).toLocaleString()} → {new Date(override.to).toLocaleString()}
                   </div>
-                  <div className="text-[11px] text-slate-400">{override.reason}</div>
+                  <div className="text-[12px] text-slate-400">{override.reason}</div>
                 </div>
                 <Trash2
                   size={14}
@@ -515,7 +515,7 @@ export default function OnCallPage() {
                   placeholder="user (email or handle)"
                   className="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs"
                 />
-                <label className="text-[11px] text-slate-400">
+                <label className="text-[12px] text-slate-400">
                   From
                   <input
                     type="datetime-local"
@@ -524,7 +524,7 @@ export default function OnCallPage() {
                     className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs"
                   />
                 </label>
-                <label className="text-[11px] text-slate-400">
+                <label className="text-[12px] text-slate-400">
                   To
                   <input
                     type="datetime-local"
@@ -555,7 +555,7 @@ export default function OnCallPage() {
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-100">Escalation policies</h2>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[12px] text-slate-500">
               Steps page the target and may dispatch a Guardian runbook via <code>target.runbook</code>.
             </p>
           </div>
@@ -575,7 +575,7 @@ export default function OnCallPage() {
               <CalendarClock size={15} className="text-slate-500" />
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-medium text-slate-200">{escalation.id}</span>
-                <span className="block text-[10px] text-slate-500">
+                <span className="block text-[12px] text-slate-500">
                   {escalation.steps?.length ?? 0} steps
                   {escalation.repeat ? ` · repeat ${escalation.repeat}` : ""}
                   {escalation.until ? ` · until ${escalation.until}` : ""}
@@ -597,7 +597,7 @@ export default function OnCallPage() {
             <textarea
               value={escalationText}
               onChange={(event) => setEscalationText(event.target.value)}
-              className="h-64 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[11px] text-slate-300"
+              className="h-64 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[12px] text-slate-300"
               spellCheck={false}
             />
             <div className="flex justify-end gap-2">

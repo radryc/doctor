@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import CommandPalette from "./CommandPalette";
 import TopBar from "./TopBar";
@@ -7,6 +7,7 @@ import InspectorDrawer from "./InspectorDrawer";
 import { TimeRangeProvider } from "../../context/TimeRangeContext";
 import { RequestActivityProvider } from "../../context/RequestActivityContext";
 import { InspectorProvider } from "../../context/InspectorContext";
+import ErrorBoundary from "../ErrorBoundary";
 
 const GO_ROUTES: Record<string, string> = {
   d: "/",
@@ -35,6 +36,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 export default function AppLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -95,7 +97,9 @@ export default function AppLayout() {
             <main className="main" id="main-content">
               <TopBar onToggleSidebar={() => setSidebarOpen((open) => !open)} />
               <div className="main-view">
-                <Outlet />
+                <ErrorBoundary resetKey={location.pathname}>
+                  <Outlet />
+                </ErrorBoundary>
               </div>
             </main>
             <CommandPalette open={paletteOpen} onClose={closePalette} />

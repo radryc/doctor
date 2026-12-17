@@ -40,7 +40,7 @@ export default function TrafficGraph({ model, selectedId, onSelect, onOpenAlerts
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-slate-500">
         <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-400" /> healthy</span>
         <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400" /> degraded</span>
         <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-rose-400" /> critical</span>
@@ -180,22 +180,22 @@ export default function TrafficGraph({ model, selectedId, onSelect, onOpenAlerts
       {selected && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-            <div className="flex items-center gap-2 text-[10px] uppercase tracking-wide text-slate-500">
+            <div className="flex items-center gap-2 text-[12px] uppercase tracking-wide text-slate-500">
               {selected.type === "intent" ? <Server size={12} /> : <Activity size={12} />} selected {selected.type}
             </div>
             <div className="mt-1 truncate text-sm font-semibold text-slate-100">{selected.name}</div>
-            <div className="truncate text-[10px] text-slate-500">{selected.intent} · {selected.id}</div>
+            <div className="truncate text-[12px] text-slate-500">{selected.intent} · {selected.id}</div>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Traffic through node</div>
+            <div className="text-[12px] uppercase tracking-wide text-slate-500">Traffic through node</div>
             <div className="mt-1 text-lg font-bold tabular-nums text-sky-300">{selected.rps.toFixed(2)} <span className="text-xs font-normal text-slate-500">rps</span></div>
-            <div className="text-[10px] text-slate-500">{selected.degree} topology connection(s)</div>
+            <div className="text-[12px] text-slate-500">{selected.degree} topology connection(s)</div>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
             <div className="flex items-center justify-between">
-              <div className="text-[10px] uppercase tracking-wide text-slate-500">Alert state</div>
+              <div className="text-[12px] uppercase tracking-wide text-slate-500">Alert state</div>
               {selected.alertCount > 0 && (
-                <button type="button" onClick={onOpenAlerts} className="text-[10px] text-rose-300 hover:underline">
+                <button type="button" onClick={onOpenAlerts} className="text-[12px] text-rose-300 hover:underline">
                   open alerts →
                 </button>
               )}

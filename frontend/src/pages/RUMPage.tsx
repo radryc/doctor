@@ -46,16 +46,16 @@ export default function RUMPage() {
       {summary && (
         <div className="grid gap-4 md:grid-cols-3">
           <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-            <div className="text-[11px] uppercase tracking-wide text-slate-500">Page views</div>
+            <div className="text-[12px] uppercase tracking-wide text-slate-500">Page views</div>
             <div className="mt-1 text-2xl font-semibold text-slate-100">{summary.pageViews}</div>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-            <div className="text-[11px] uppercase tracking-wide text-slate-500">JS errors</div>
+            <div className="text-[12px] uppercase tracking-wide text-slate-500">JS errors</div>
             <div className="mt-1 text-2xl font-semibold text-slate-100">{summary.errorCount}</div>
-            <div className="text-[11px] text-slate-500">{(summary.errorRate * 100).toFixed(2)}% of page views</div>
+            <div className="text-[12px] text-slate-500">{(summary.errorRate * 100).toFixed(2)}% of page views</div>
           </div>
           <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-            <div className="text-[11px] uppercase tracking-wide text-slate-500">Vitals tracked</div>
+            <div className="text-[12px] uppercase tracking-wide text-slate-500">Vitals tracked</div>
             <div className="mt-1 text-2xl font-semibold text-slate-100">{Object.keys(summary.vitals).length}</div>
           </div>
         </div>
@@ -69,7 +69,7 @@ export default function RUMPage() {
           </div>
           <table className="w-full text-[12px]">
             <thead>
-              <tr className="text-left text-[10px] uppercase tracking-wide text-slate-500">
+              <tr className="text-left text-[12px] uppercase tracking-wide text-slate-500">
                 <th className="px-4 py-2">Metric</th>
                 <th className="px-4 py-2">p50</th>
                 <th className="px-4 py-2">p75</th>
@@ -100,7 +100,7 @@ export default function RUMPage() {
           </div>
           <table className="w-full text-[12px]">
             <thead>
-              <tr className="text-left text-[10px] uppercase tracking-wide text-slate-500">
+              <tr className="text-left text-[12px] uppercase tracking-wide text-slate-500">
                 <th className="px-4 py-2">URL</th>
                 <th className="px-4 py-2">Views</th>
               </tr>

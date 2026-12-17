@@ -309,7 +309,7 @@ export default function AlertRulesTab({
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold">Alert rules</h2>
-            <p className="text-[11px] text-slate-500">Guided or PromQL, for {partition}.</p>
+            <p className="text-[12px] text-slate-500">Guided or PromQL, for {partition}.</p>
           </div>
           {canWrite && (
             <button type="button" onClick={newGroup} className="btn text-xs" title="Create a rule group">
@@ -327,13 +327,13 @@ export default function AlertRulesTab({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-slate-200">{item.group}</span>
-                <span className="text-[10px] text-slate-500">{item.rules} rules</span>
+                <span className="text-[12px] text-slate-500">{item.rules} rules</span>
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {(item.alerts ?? []).slice(0, 4).map((alert) => (
                   <span
                     key={alert.alert}
-                    className={`rounded border px-1 text-[9px] ${
+                    className={`rounded border px-1 text-[12px] ${
                       alert.mode === "promql"
                         ? "border-violet-500/30 bg-violet-500/10 text-violet-300"
                         : "border-sky-500/30 bg-sky-500/10 text-sky-300"
@@ -343,10 +343,10 @@ export default function AlertRulesTab({
                   </span>
                 ))}
                 {(item.alerts?.length ?? 0) > 4 && (
-                  <span className="text-[9px] text-slate-500">+{(item.alerts?.length ?? 0) - 4}</span>
+                  <span className="text-[12px] text-slate-500">+{(item.alerts?.length ?? 0) - 4}</span>
                 )}
               </div>
-              <div className="mt-1 text-[10px] text-slate-500">{item.tenant} · every {item.interval}</div>
+              <div className="mt-1 text-[12px] text-slate-500">{item.tenant} · every {item.interval}</div>
             </button>
           ))}
           {groups.length === 0 && (
@@ -379,7 +379,7 @@ export default function AlertRulesTab({
                   <option key={value} value={value}>every {value}</option>
                 ))}
               </select>
-              <span className="text-[10px] text-slate-500">{tenant} · {partition}</span>
+              <span className="text-[12px] text-slate-500">{tenant} · {partition}</span>
               <div className="ml-auto flex flex-wrap gap-2">
                 {canWrite && <button type="button" onClick={addRule} className="btn text-xs"><ListChecks size={13} /> Add alert</button>}
                 <button type="button" onClick={() => setAdvanced((value) => !value)} className="btn text-xs" title="Toggle raw YAML">
@@ -402,7 +402,7 @@ export default function AlertRulesTab({
                 <textarea
                   value={raw}
                   onChange={(event) => setRaw(event.target.value)}
-                  className="h-[480px] w-full resize-y rounded border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-slate-300"
+                  className="h-[480px] w-full resize-y rounded border border-slate-800 bg-slate-950 p-3 font-mono text-[12px] text-slate-300"
                   spellCheck={false}
                 />
               ) : (
@@ -420,33 +420,33 @@ export default function AlertRulesTab({
                           <button
                             type="button"
                             onClick={() => void toggleMode(index, "guided")}
-                            className={`px-2 py-1 text-[11px] ${ruleKind(rule) === "metric" && rule.mode !== "promql" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
+                            className={`px-2 py-1 text-[12px] ${ruleKind(rule) === "metric" && rule.mode !== "promql" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
                           >
                             <Sparkles size={11} className="inline" /> Guided
                           </button>
                           <button
                             type="button"
                             onClick={() => void toggleMode(index, "promql")}
-                            className={`px-2 py-1 text-[11px] ${ruleKind(rule) === "metric" && rule.mode === "promql" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
+                            className={`px-2 py-1 text-[12px] ${ruleKind(rule) === "metric" && rule.mode === "promql" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
                           >
                             <Code2 size={11} className="inline" /> PromQL
                           </button>
                           <button
                             type="button"
                             onClick={() => toggleKind(index, "log")}
-                            className={`px-2 py-1 text-[11px] ${ruleKind(rule) === "log" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
+                            className={`px-2 py-1 text-[12px] ${ruleKind(rule) === "log" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
                           >
                             Logs
                           </button>
                           <button
                             type="button"
                             onClick={() => toggleKind(index, "trace")}
-                            className={`px-2 py-1 text-[11px] ${ruleKind(rule) === "trace" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
+                            className={`px-2 py-1 text-[12px] ${ruleKind(rule) === "trace" ? "bg-slate-700 text-slate-100" : "bg-slate-950 text-slate-400"}`}
                           >
                             Traces
                           </button>
                         </div>
-                        <span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${
+                        <span className={`rounded border px-1.5 py-0.5 text-[12px] uppercase ${
                           (rule.labels?.severity || rule.spec?.severity) === "critical"
                             ? "border-rose-500/40 bg-rose-500/10 text-rose-300"
                             : "border-amber-500/40 bg-amber-500/10 text-amber-300"
@@ -476,15 +476,15 @@ export default function AlertRulesTab({
                             <textarea
                               value={rule.expr}
                               onChange={(event) => updateRule(index, { ...rule, expr: event.target.value })}
-                              className="h-28 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[11px] text-slate-300"
+                              className="h-28 w-full resize-y rounded border border-slate-800 bg-slate-950 p-2 font-mono text-[12px] text-slate-300"
                               spellCheck={false}
                               placeholder="sum(rate(http_requests_total{status=~&quot;5..&quot;}[5m])) > 0.05"
                             />
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[12px] text-slate-500">
                               PromQL is evaluated as written. Enrich it with labels, annotations, and destinations below if needed.
                             </p>
                             <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-                              <label className="block text-[11px] text-slate-400">
+                              <label className="block text-[12px] text-slate-400">
                                 For
                                 <select
                                   value={rule.for || "5m"}
@@ -496,7 +496,7 @@ export default function AlertRulesTab({
                                   ))}
                                 </select>
                               </label>
-                              <label className="block text-[11px] text-slate-400">
+                              <label className="block text-[12px] text-slate-400">
                                 Severity
                                 <select
                                   value={rule.labels?.severity || "warning"}
@@ -511,7 +511,7 @@ export default function AlertRulesTab({
                                   <option value="critical">Critical</option>
                                 </select>
                               </label>
-                              <label className="block text-[11px] text-slate-400">
+                              <label className="block text-[12px] text-slate-400">
                                 Destination
                                 <select
                                   value={rule.notify?.[0] || ""}
@@ -528,7 +528,7 @@ export default function AlertRulesTab({
                                 </select>
                               </label>
                             </div>
-                            <label className="block text-[11px] text-slate-400">
+                            <label className="block text-[12px] text-slate-400">
                               Summary
                               <input
                                 value={rule.annotations?.summary ?? ""}
@@ -561,13 +561,13 @@ export default function AlertRulesTab({
               )}
 
               {(preview || previewError) && (
-                <div className="mt-4 rounded border border-slate-800 bg-slate-950 p-3 text-[11px]">
+                <div className="mt-4 rounded border border-slate-800 bg-slate-950 p-3 text-[12px]">
                   {previewError ? (
                     <span className="text-rose-300">{previewError}</span>
                   ) : preview ? (
                     <div className="space-y-2">
                       {preview.expr && (
-                        <code className="block overflow-x-auto rounded bg-slate-900 p-2 font-mono text-[10px] text-slate-300">{preview.expr}</code>
+                        <code className="block overflow-x-auto rounded bg-slate-900 p-2 font-mono text-[12px] text-slate-300">{preview.expr}</code>
                       )}
                       {preview.kind === "log" || preview.kind === "trace" ? (
                         <div className="text-slate-400">
@@ -579,7 +579,7 @@ export default function AlertRulesTab({
                         </div>
                       )}
                       {!preview.instances && preview.data !== undefined && (
-                        <pre className="max-h-48 overflow-auto text-[10px] text-slate-300">{JSON.stringify(preview.data, null, 2)}</pre>
+                        <pre className="max-h-48 overflow-auto text-[12px] text-slate-300">{JSON.stringify(preview.data, null, 2)}</pre>
                       )}
                     </div>
                   ) : null}

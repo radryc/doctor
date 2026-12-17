@@ -1015,10 +1015,10 @@ export default function MetricsPage() {
         <section>
           <div className="mb-2 flex items-center gap-2">
             <Sparkles size={14} className="text-amber-300" />
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-gray-500">
+            <h3 className="text-[12px] font-bold uppercase tracking-[0.14em] text-gray-500">
               Quick metrics
             </h3>
-            <span className="text-[10px] text-gray-600">
+            <span className="text-[12px] text-gray-600">
               {partition || "all partitions"} · {quickMetrics.length} suggested · {metricSourceLabel}
             </span>
           </div>
@@ -1046,8 +1046,8 @@ export default function MetricsPage() {
                     <span className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border ${TONE_CLASS[tone]}`}>
                       <Icon size={14} />
                     </span>
-                    <span className="mt-2 block truncate font-mono text-[11px] font-semibold text-gray-100">{metricName}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-gray-500">{metricHint(metricName)}</span>
+                    <span className="mt-2 block truncate font-mono text-[12px] font-semibold text-gray-100">{metricName}</span>
+                    <span className="mt-0.5 block truncate text-[12px] text-gray-500">{metricHint(metricName)}</span>
                   </button>
                 );
               })}
@@ -1060,7 +1060,7 @@ export default function MetricsPage() {
             <div className="flex items-center justify-between gap-2 border-b border-dark-600 px-4 py-3">
               <div>
                 <h3 className="text-sm font-semibold text-gray-100">Metric catalog</h3>
-                <p className="mt-0.5 text-[11px] text-gray-500">
+                <p className="mt-0.5 text-[12px] text-gray-500">
                   {metricLoading
                     ? "Discovering metrics…"
                     : `${metricNames.length}${metricTruncated ? ` of ${metricTotal}` : ""} metric${
@@ -1080,13 +1080,13 @@ export default function MetricsPage() {
                 className="w-full rounded-lg border border-dark-600 bg-dark-900 py-1.5 pl-8 pr-3 text-xs text-gray-200 placeholder:text-gray-600 focus:border-accent-blue focus:outline-none focus:ring-1 focus:ring-accent-blue/40"
               />
               {metricTruncated && (
-                <p className="mt-1.5 text-[10px] leading-relaxed text-gray-600">
+                <p className="mt-1.5 text-[12px] leading-relaxed text-gray-600">
                   Showing the first {metricNames.length} of {metricTotal} names — refine the search or pick a
                   source to narrow the catalog.
                 </p>
               )}
               {metricPartial && (
-                <p className="mt-1.5 text-[10px] leading-relaxed text-amber-300/90" title={metricPartial}>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-amber-300/90" title={metricPartial}>
                   Some sources failed: {metricPartial}
                 </p>
               )}
@@ -1105,13 +1105,13 @@ export default function MetricsPage() {
                       : "No metric names match this filter."}
                   </p>
                   <details className="rounded-lg border border-dark-600 bg-dark-900/60 p-2" open={metricNames.length === 0}>
-                    <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                    <summary className="cursor-pointer text-[12px] font-bold uppercase tracking-wide text-gray-500">
                       Known useful metrics
                     </summary>
                     <div className="mt-2 space-y-2">
                       {METRIC_HELPERS.map((group) => (
                         <div key={group.group}>
-                          <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-600">
+                          <div className="mb-1 text-[12px] font-bold uppercase tracking-wide text-gray-600">
                             {group.group}
                           </div>
                           {group.items.map((item) => (
@@ -1122,8 +1122,8 @@ export default function MetricsPage() {
                               onClick={() => chooseMetric(item.name)}
                               title={item.hint}
                             >
-                              <code className="block truncate text-[11px] text-gray-300">{item.name}</code>
-                              <span className="block truncate text-[10px] text-gray-600">{item.hint}</span>
+                              <code className="block truncate text-[12px] text-gray-300">{item.name}</code>
+                              <span className="block truncate text-[12px] text-gray-600">{item.hint}</span>
                             </button>
                           ))}
                         </div>
@@ -1138,7 +1138,7 @@ export default function MetricsPage() {
                     type="button"
                     onClick={() => chooseMetric(metricName)}
                     title={`Query ${metricName}`}
-                    className={`block w-full truncate rounded-md px-2.5 py-2 text-left font-mono text-[11px] transition-colors ${
+                    className={`block w-full truncate rounded-md px-2.5 py-2 text-left font-mono text-[12px] transition-colors ${
                       selectedMetric === metricName
                         ? "bg-accent-blue/15 text-sky-200"
                         : "text-gray-400 hover:bg-dark-700 hover:text-gray-200"
@@ -1236,7 +1236,7 @@ export default function MetricsPage() {
                     Step
                     <input value={step} onChange={(event) => setStep(event.target.value)} disabled={mode === "instant"} />
                   </label>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-[12px] text-gray-500">
                     Window follows the global time picker in the top bar.
                   </span>
                 </div>
@@ -1246,7 +1246,7 @@ export default function MetricsPage() {
                 <span>{statusMsg}</span>
                 {cacheBadge && statusKind === "ok" && (
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wide ${
                       cacheBadge.tone === "prefetch"
                         ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
                         : cacheBadge.tone === "cached"
@@ -1369,14 +1369,14 @@ export default function MetricsPage() {
                     rows={visibleRows}
                   />
                 ) : (
-                  <pre className="max-h-[520px] overflow-auto rounded-lg bg-dark-900 p-3 text-[11px] leading-relaxed text-gray-300">
+                  <pre className="max-h-[520px] overflow-auto rounded-lg bg-dark-900 p-3 text-[12px] leading-relaxed text-gray-300">
                     {rawJson}
                   </pre>
                 )}
               </div>
 
               {requestUrl && (
-                <details className="border-t border-dark-600 px-4 py-2 text-[11px] text-gray-500">
+                <details className="border-t border-dark-600 px-4 py-2 text-[12px] text-gray-500">
                   <summary className="cursor-pointer select-none hover:text-gray-300">Request details</summary>
                   <a className="mt-1 block break-all font-mono text-sky-300 hover:text-sky-200" href={requestUrl} target="_blank" rel="noreferrer">
                     GET {requestUrl}
@@ -1411,14 +1411,14 @@ export default function MetricsPage() {
           >
             <span className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-amber-200">Unscoped / rejected series</span>
-              <span className="text-[10px] text-amber-200/70">
+              <span className="text-[12px] text-amber-200/70">
                 {rejectedMetrics.length} producer{rejectedMetrics.length === 1 ? "" : "s"} ·{" "}
                 {rejectedSummary.records.toLocaleString()} records
                 {rejectedSummary.rejected > 0 && ` · ${rejectedSummary.rejected} rejected`}
                 {rejectedSummary.accepted > 0 && ` · ${rejectedSummary.accepted} accepted`}
               </span>
             </span>
-            <span className="shrink-0 text-[10px] font-medium text-amber-200/80">
+            <span className="shrink-0 text-[12px] font-medium text-amber-200/80">
               {rejectedOpen ? "Hide" : "Show"}
             </span>
           </button>
@@ -1436,7 +1436,7 @@ export default function MetricsPage() {
           <div className="mt-3 max-h-56 overflow-auto">
             <table className="w-full text-[12px]">
               <thead className="sticky top-0 z-10 bg-slate-950">
-                <tr className="border-b border-amber-500/20 text-left text-[10px] uppercase tracking-wide text-amber-200/60">
+                <tr className="border-b border-amber-500/20 text-left text-[12px] uppercase tracking-wide text-amber-200/60">
                   <th className="bg-slate-950 px-2 py-1">Metric</th>
                   <th className="bg-slate-950 px-2 py-1">Tenant</th>
                   <th className="bg-slate-950 px-2 py-1">Reason</th>
@@ -1452,7 +1452,7 @@ export default function MetricsPage() {
                     <td className="px-2 py-1">{row.tenant}</td>
                     <td className="px-2 py-1">{row.reason}</td>
                     <td className="px-2 py-1">
-                      <span className={`rounded px-1.5 py-0.5 text-[10px] ${row.mode === "rejected" ? "bg-rose-500/20 text-rose-200" : "bg-amber-500/20 text-amber-200"}`}>
+                      <span className={`rounded px-1.5 py-0.5 text-[12px] ${row.mode === "rejected" ? "bg-rose-500/20 text-rose-200" : "bg-amber-500/20 text-amber-200"}`}>
                         {row.mode}
                       </span>
                     </td>

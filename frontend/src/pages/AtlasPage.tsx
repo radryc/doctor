@@ -240,6 +240,7 @@ export default function AtlasPage() {
   const [simError, setSimError] = useState("");
   const [drainTTL, setDrainTTL] = useState("1h");
   const [freezePartition, setFreezePartition] = useState("");
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [keyForm, setKeyForm] = useState<KeyForm>(EMPTY_KEY);
   const [newRawKey, setNewRawKey] = useState("");
   const [keyBusy, setKeyBusy] = useState(false);
@@ -361,6 +362,7 @@ export default function AtlasPage() {
   const drainPool = async (pool: string) => {
     const reason = requireReason(`drain ${pool}`);
     if (!reason) return;
+    setActionBusy(`drain:${pool}`);
     try {
       await api.drainAtlasPool(pool, reason, drainTTL.trim() || undefined);
       setNotice(
@@ -369,16 +371,22 @@ export default function AtlasPage() {
       void load();
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Drain failed");
+    } finally {
+      setActionBusy(null);
     }
   };
 
   const restorePool = async (pool: string) => {
+    if (!window.confirm(`Restore pool "${pool}" to active placement?`)) return;
+    setActionBusy(`restore:${pool}`);
     try {
       await api.restoreAtlasPool(pool);
       setNotice(`Pool ${pool} restored`);
       void load();
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Restore failed");
+    } finally {
+      setActionBusy(null);
     }
   };
 
@@ -386,6 +394,7 @@ export default function AtlasPage() {
     const partition = freezePartition.trim();
     const reason = requireReason(partition ? `freeze ${partition}` : "global freeze");
     if (!reason) return;
+    setActionBusy("freeze");
     try {
       await api.freezeAtlas(reason, partition || undefined);
       setNotice(
@@ -395,11 +404,16 @@ export default function AtlasPage() {
       );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Freeze failed");
+    } finally {
+      setActionBusy(null);
     }
   };
 
   const unfreezeAll = async () => {
     const partition = freezePartition.trim();
+    const scope = partition ? `partition "${partition}"` : "all partitions";
+    if (!window.confirm(`Clear the capacity freeze for ${scope}?`)) return;
+    setActionBusy("unfreeze");
     try {
       await api.unfreezeAtlas(partition || undefined);
       setNotice(
@@ -409,6 +423,8 @@ export default function AtlasPage() {
       );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Unfreeze failed");
+    } finally {
+      setActionBusy(null);
     }
   };
 
@@ -483,24 +499,32 @@ export default function AtlasPage() {
           <div className="atlas-toolbar__group">
             <input
               className="xp-search atlas-toolbar-input"
-              placeholder="partition scope (optional)"
+              placeholder="Filter by partition (optional)"
+              list="atlas-partition-options"
               value={freezePartition}
               onChange={(e) => setFreezePartition(e.target.value)}
-              aria-label="Freeze partition"
+              aria-label="Freeze partition scope"
             />
+            <datalist id="atlas-partition-options">
+              {[...new Set(workloads.map((w) => w.spec.partition).filter(Boolean))].map((partition) => (
+                <option key={partition} value={partition} />
+              ))}
+            </datalist>
             <button
               className="xp-live-btn"
               onClick={() => void freezeAll()}
+              disabled={actionBusy !== null}
               title="Freeze capacity globally or for one partition"
             >
-              <Snowflake size={12} /> Freeze
+              <Snowflake size={12} /> {actionBusy === "freeze" ? "Freezing…" : "Freeze"}
             </button>
             <button
               className="xp-live-btn"
               onClick={() => void unfreezeAll()}
+              disabled={actionBusy !== null}
               title="Clear capacity freeze"
             >
-              Unfreeze
+              {actionBusy === "unfreeze" ? "Unfreezing…" : "Unfreeze"}
             </button>
           </div>
           <button className="xp-live-btn" onClick={load} disabled={loading}>
@@ -602,16 +626,18 @@ export default function AtlasPage() {
                     <td>
                       <div className="atlas-actions">
                         <button
-                          className="atlas-btn"
+                          className="atlas-btn atlas-btn--danger"
+                          disabled={actionBusy !== null}
                           onClick={() => void drainPool(p.metadata.name)}
                         >
-                          <Droplets size={12} /> Drain
+                          <Droplets size={12} /> {actionBusy === `drain:${p.metadata.name}` ? "Draining…" : "Drain"}
                         </button>
                         <button
-                          className="atlas-btn"
+                          className="atlas-btn atlas-btn--restore"
+                          disabled={actionBusy !== null}
                           onClick={() => void restorePool(p.metadata.name)}
                         >
-                          Restore
+                          {actionBusy === `restore:${p.metadata.name}` ? "Restoring…" : "Restore"}
                         </button>
                       </div>
                     </td>

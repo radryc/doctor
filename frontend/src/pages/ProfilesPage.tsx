@@ -193,11 +193,11 @@ export default function ProfilesPage() {
                   <span className="block font-medium">
                     {profile.meta.service} · {profile.meta.type}
                   </span>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[12px] text-slate-500">
                     {new Date(profile.meta.at).toLocaleString()} · {formatBytes(profile.bytes)}
                   </span>
                 </span>
-                <span className="text-[10px] text-slate-500">{profile.id}</span>
+                <span className="text-[12px] text-slate-500">{profile.id}</span>
               </button>
             ))}
             {profiles.length === 0 && (
@@ -235,7 +235,7 @@ export default function ProfilesPage() {
         </div>
         <table className="w-full text-[12px]">
           <thead>
-            <tr className="text-left text-[10px] uppercase tracking-wide text-slate-500">
+            <tr className="text-left text-[12px] uppercase tracking-wide text-slate-500">
               <th className="px-4 py-2">Date</th>
               <th className="px-4 py-2">Service</th>
               <th className="px-4 py-2">Type</th>

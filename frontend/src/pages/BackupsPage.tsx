@@ -64,7 +64,7 @@ export default function BackupsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
             <thead>
-              <tr className="text-left text-[10px] uppercase tracking-wide text-slate-500">
+              <tr className="text-left text-[12px] uppercase tracking-wide text-slate-500">
                 <th className="px-4 py-2">Component</th>
                 <th className="px-4 py-2">RPO</th>
                 <th className="px-4 py-2">RTO</th>

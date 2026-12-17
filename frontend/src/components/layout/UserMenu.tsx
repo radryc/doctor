@@ -62,7 +62,7 @@ export default function UserMenu() {
             <div className="text-xs font-semibold text-gray-200 break-words">
               {user || "Signed in"}
             </div>
-            <div className="text-[11px] text-gray-500">Strata platform</div>
+            <div className="text-[12px] text-gray-500">Strata platform</div>
           </div>
           <a className="s-menu__item" href="/auth/logout">
             <LogOut size={14} />

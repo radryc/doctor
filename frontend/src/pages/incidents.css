@@ -18,7 +18,7 @@
 .incidents-eyebrow {
   margin: 0;
   color: var(--ui-muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -89,7 +89,7 @@
   border: 1px solid var(--ui-border);
   border-radius: 999px;
   padding: 0 0.4rem;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .incidents-stats {
@@ -166,7 +166,7 @@
   gap: 0.75rem;
   flex-wrap: wrap;
   color: var(--ui-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .incident-card__actions {
@@ -179,7 +179,7 @@
 .incident-severity,
 .incident-state,
 .incident-pill {
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -290,13 +290,13 @@
 
 .incident-set-row.is-active { border-color: var(--ui-accent, #3b82f6); }
 .incident-set-row div { display: flex; flex-direction: column; gap: 0.15rem; }
-.incident-set-row span { color: var(--ui-muted); font-size: 0.7rem; }
+.incident-set-row span { color: var(--ui-muted); font-size: 0.75rem; }
 
 .incident-field {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--ui-muted);
   flex: 1;
 }
@@ -305,7 +305,7 @@
 .incident-field-row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: flex-end; }
 .incident-check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--ui-muted); }
 .incident-fieldset { border: 1px solid var(--ui-border); border-radius: 0.55rem; padding: 0.55rem; }
-.incident-fieldset legend { color: var(--ui-muted); font-size: 0.7rem; padding: 0 0.3rem; }
+.incident-fieldset legend { color: var(--ui-muted); font-size: 0.75rem; padding: 0 0.3rem; }
 .incident-matchers { display: flex; flex-direction: column; gap: 0.35rem; }
 .incident-matcher-row { display: grid; grid-template-columns: 1.2fr 0.5fr 1.4fr auto; gap: 0.35rem; }
 
@@ -352,7 +352,7 @@
 .incident-timeline div { display: flex; flex-direction: column; gap: 0.1rem; }
 .incident-timeline strong { color: var(--ui-text); font-size: 0.78rem; }
 .incident-timeline p { margin: 0; color: var(--ui-muted); font-size: 0.76rem; }
-.incident-timeline time { color: var(--ui-faint, var(--ui-muted)); font-size: 0.68rem; }
+.incident-timeline time { color: var(--ui-faint, var(--ui-muted)); font-size: 0.75rem; }
 
 .incident-table { display: flex; flex-direction: column; font-size: 0.75rem; }
 .incident-table__head,
@@ -363,7 +363,7 @@
   padding: 0.4rem 0.2rem;
   border-bottom: 1px solid var(--ui-border);
 }
-.incident-table__head { color: var(--ui-muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.incident-table__head { color: var(--ui-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
 .incident-table__row code { color: var(--ui-muted); }
 
 .incident-analysis {
@@ -377,10 +377,10 @@
 .incident-analysis p { margin: 0.15rem 0; color: var(--ui-muted); }
 .incident-analysis ul { margin: 0.2rem 0 0.4rem 1rem; padding: 0; color: var(--ui-muted); }
 
-.incident-countdown { color: var(--ui-muted); font-size: 0.72rem; }
+.incident-countdown { color: var(--ui-muted); font-size: 0.75rem; }
 .incidents-footnote {
   display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;
-  color: var(--ui-muted); font-size: 0.7rem; margin-top: auto; padding-top: 0.5rem;
+  color: var(--ui-muted); font-size: 0.75rem; margin-top: auto; padding-top: 0.5rem;
 }
 .incidents-footnote a { color: var(--ui-accent, #60a5fa); text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; }
 

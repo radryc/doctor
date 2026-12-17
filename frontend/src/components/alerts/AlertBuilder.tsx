@@ -156,7 +156,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">1 · Choose the signal</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-slate-500">1 · Choose the signal</p>
         <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-5">
           {SIGNALS.map((signal) => {
             const Icon = SIGNAL_ICONS[signal.id];
@@ -174,19 +174,19 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               >
                 <Icon size={15} className={active ? "text-[var(--strata-accent-text)]" : "text-slate-500"} />
                 <div className="mt-2 text-xs font-semibold text-slate-200">{signal.label}</div>
-                <div className="mt-0.5 text-[10px] leading-snug text-slate-500">{signal.question}</div>
+                <div className="mt-0.5 text-[12px] leading-snug text-slate-500">{signal.question}</div>
               </button>
             );
           })}
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">{definition.description}</p>
+        <p className="mt-2 text-[12px] text-slate-500">{definition.description}</p>
       </div>
 
       <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">2 · What to watch</p>
-            <p className="mt-1 text-[11px] text-slate-500">Search metrics by name. Filters narrow the data to your service or partition.</p>
+            <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-slate-500">2 · What to watch</p>
+            <p className="mt-1 text-[12px] text-slate-500">Search metrics by name. Filters narrow the data to your service or partition.</p>
           </div>
           <button type="button" onClick={() => void runPreview()} className="btn text-xs" disabled={previewing}>
             <Play size={12} /> {previewing ? "Checking…" : "Preview"}
@@ -194,7 +194,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Metric
             <input
               list={`metrics-${rule.alert}`}
@@ -208,9 +208,9 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
                 <option key={name} value={name} />
               ))}
             </datalist>
-            {metricType && <span className="mt-1 block text-[10px] text-slate-500">Detected type: {metricType}</span>}
+            {metricType && <span className="mt-1 block text-[12px] text-slate-500">Detected type: {metricType}</span>}
           </label>
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Group by (one alert per value)
             <input
               value={groupBy}
@@ -223,8 +223,8 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
 
         <div className="mt-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-400">Label filters</span>
-            <button type="button" onClick={addFilter} className="text-[11px] text-[var(--strata-accent-text)] hover:underline">
+            <span className="text-[12px] text-slate-400">Label filters</span>
+            <button type="button" onClick={addFilter} className="text-[12px] text-[var(--strata-accent-text)] hover:underline">
               <Plus size={11} className="inline" /> Add filter
             </button>
           </div>
@@ -235,13 +235,13 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
                   list={`labels-${rule.alert}`}
                   value={filter.name}
                   onChange={(event) => setFilter(index, { name: event.target.value })}
-                  className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px]"
+                  className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[12px]"
                   placeholder="label"
                 />
                 <select
                   value={filter.operator || "="}
                   onChange={(event) => setFilter(index, { operator: event.target.value as Matcher["operator"] })}
-                  className="rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[11px]"
+                  className="rounded border border-slate-700 bg-slate-950 px-1 py-1 text-[12px]"
                 >
                   <option value="=">=</option>
                   <option value="!=">!=</option>
@@ -252,7 +252,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
                   list={`values-${rule.alert}-${filter.name}`}
                   value={filter.value}
                   onChange={(event) => setFilter(index, { value: event.target.value })}
-                  className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px]"
+                  className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[12px]"
                   placeholder="value"
                 />
                 <datalist id={`values-${rule.alert}-${filter.name}`}>
@@ -271,13 +271,13 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               ))}
             </datalist>
             {(spec.primary.filters ?? []).length === 0 && (
-              <p className="text-[10px] text-slate-600">No filters. This may match series from every partition.</p>
+              <p className="text-[12px] text-slate-600">No filters. This may match series from every partition.</p>
             )}
           </div>
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Counter or gauge handling
             <select
               value={spec.primary.function || "none"}
@@ -292,7 +292,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               <option value="none">Raw value (gauge)</option>
             </select>
           </label>
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Aggregate
             <select
               value={spec.primary.reduce || "sum"}
@@ -308,7 +308,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
             </select>
           </label>
           {spec.signal === "latency" && (
-            <label className="block text-[11px] text-slate-400">
+            <label className="block text-[12px] text-slate-400">
               Percentile
               <select
                 value={String(spec.primary.quantile ?? 0.95)}
@@ -328,8 +328,8 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
           <div className="mt-3 rounded border border-slate-800 bg-slate-900/40 p-3">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-[11px] font-medium text-slate-300">Compare against a second metric (ratio)</div>
-                <div className="text-[10px] text-slate-500">
+                <div className="text-[12px] font-medium text-slate-300">Compare against a second metric (ratio)</div>
+                <div className="text-[12px] text-slate-500">
                   {spec.signal === "errors" ? "Errors divided by total requests." : "Usage divided by limit or capacity."}
                 </div>
               </div>
@@ -349,7 +349,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
             </div>
             {spec.denominator && (
               <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                <label className="block text-[11px] text-slate-400">
+                <label className="block text-[12px] text-slate-400">
                   Denominator metric
                   <input
                     list={`metrics-${rule.alert}`}
@@ -358,7 +358,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
                     className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs"
                   />
                 </label>
-                <label className="block text-[11px] text-slate-400">
+                <label className="block text-[12px] text-slate-400">
                   Denominator group by
                   <input
                     value={(spec.denominator.by ?? []).join(", ")}
@@ -373,9 +373,9 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
       </div>
 
       <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">3 · When should it alert?</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-slate-500">3 · When should it alert?</p>
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Condition
             <select
               value={spec.condition.op}
@@ -391,7 +391,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               {spec.signal === "availability" && <option value="absent">has no data</option>}
             </select>
           </label>
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Threshold
             <input
               type="number"
@@ -400,7 +400,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs"
             />
           </label>
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Unit
             <select
               value={spec.condition.unit || ""}
@@ -416,7 +416,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               <option value="bytes">bytes</option>
             </select>
           </label>
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             For
             <select
               value={spec.for || "5m"}
@@ -428,7 +428,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               ))}
             </select>
           </label>
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Look-back window
             <select
               value={spec.window || "5m"}
@@ -440,7 +440,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               ))}
             </select>
           </label>
-          <label className="block text-[11px] text-slate-400">
+          <label className="block text-[12px] text-slate-400">
             Severity
             <select
               value={spec.severity || "warning"}
@@ -452,7 +452,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
               <option value="critical">Critical</option>
             </select>
           </label>
-          <label className="block text-[11px] text-slate-400 md:col-span-2">
+          <label className="block text-[12px] text-slate-400 md:col-span-2">
             Destination
             <select
               value={destination}
@@ -476,7 +476,7 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
           </label>
         </div>
 
-        <label className="mt-3 block text-[11px] text-slate-400">
+        <label className="mt-3 block text-[12px] text-slate-400">
           Summary shown in the alert
           <input
             value={spec.summary ?? ""}
@@ -486,28 +486,28 @@ export default function AlertBuilder({ tenant, partition, rule, endpoints, onCha
           />
         </label>
 
-        <div className="mt-3 rounded border border-slate-800 bg-slate-900/50 p-3 text-[11px] text-slate-400">
+        <div className="mt-3 rounded border border-slate-800 bg-slate-900/50 p-3 text-[12px] text-slate-400">
           <span className="text-slate-500">In plain language: </span>
           {describeSpec(spec)}
         </div>
 
         {(previewError || preview) && (
-          <div className="mt-3 rounded border border-slate-800 bg-slate-950 p-3 text-[11px]">
+          <div className="mt-3 rounded border border-slate-800 bg-slate-950 p-3 text-[12px]">
             {previewError ? (
               <span className="text-rose-300">{previewError}</span>
             ) : preview ? (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${
+                  <span className={`rounded border px-1.5 py-0.5 text-[12px] uppercase ${
                     preview.wouldFire ? "border-rose-500/40 bg-rose-500/10 text-rose-300" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                   }`}>
                     {preview.wouldFire ? "would fire now" : "not firing right now"}
                   </span>
                   <span className="text-slate-500">{preview.instances?.length ?? 0} matching series</span>
                 </div>
-                <code className="block overflow-x-auto rounded bg-slate-900 p-2 font-mono text-[10px] text-slate-300">{preview.expr}</code>
+                <code className="block overflow-x-auto rounded bg-slate-900 p-2 font-mono text-[12px] text-slate-300">{preview.expr}</code>
                 {(preview.instances ?? []).slice(0, 6).map((instance, index) => (
-                  <div key={index} className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                  <div key={index} className="flex items-center justify-between gap-2 text-[12px] text-slate-400">
                     <span className="truncate font-mono">
                       {Object.entries(instance.labels).filter(([key]) => key !== "__name__").map(([key, value]) => `${key}=${value}`).join(", ") || "aggregate"}
                     </span>

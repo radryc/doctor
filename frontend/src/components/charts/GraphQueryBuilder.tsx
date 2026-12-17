@@ -200,7 +200,7 @@ export default function GraphQueryBuilder({ selectedNode, onApplyQuery, discover
     <div className="grid grid-cols-1 xl:grid-cols-[300px_1fr] gap-4">
       <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-3">
         <p className="text-xs font-semibold text-slate-300 mb-2">Data Sources</p>
-        <p className="text-[10px] text-slate-500 mb-3">Drag blocks to the builder area</p>
+        <p className="text-[12px] text-slate-500 mb-3">Drag blocks to the builder area</p>
         <div className="space-y-2">
           {PALETTE.map((item) => (
             <button
@@ -213,18 +213,18 @@ export default function GraphQueryBuilder({ selectedNode, onApplyQuery, discover
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-slate-200">{item.label}</span>
-                <span className={`text-[9px] px-1.5 py-0.5 rounded border ${sourceBadge(item.source)}`}>{item.source}</span>
+                <span className={`text-[12px] px-1.5 py-0.5 rounded border ${sourceBadge(item.source)}`}>{item.source}</span>
               </div>
-              <p className="text-[10px] text-slate-500 mt-1">{item.hint}</p>
+              <p className="text-[12px] text-slate-500 mt-1">{item.hint}</p>
             </button>
           ))}
         </div>
 
         <div className="mt-4">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Live Suggestions</p>
-          {observabilitySummary && <p className="mb-2 text-[10px] text-slate-600">{observabilitySummary}</p>}
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Live Suggestions</p>
+          {observabilitySummary && <p className="mb-2 text-[12px] text-slate-600">{observabilitySummary}</p>}
           {suggestions.length === 0 ? (
-            <p className="text-[10px] text-slate-600">Select an asset to discover live metric queries.</p>
+            <p className="text-[12px] text-slate-600">Select an asset to discover live metric queries.</p>
           ) : (
             <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
               {suggestions.map((item) => (
@@ -236,9 +236,9 @@ export default function GraphQueryBuilder({ selectedNode, onApplyQuery, discover
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-slate-200 truncate">{item.label}</span>
-                    <span className={`text-[9px] px-1.5 py-0.5 rounded border ${sourceBadge(item.source)}`}>{item.source}</span>
+                    <span className={`text-[12px] px-1.5 py-0.5 rounded border ${sourceBadge(item.source)}`}>{item.source}</span>
                   </div>
-                  <p className="mt-1 text-[10px] text-slate-500 truncate">{item.hint}</p>
+                  <p className="mt-1 text-[12px] text-slate-500 truncate">{item.hint}</p>
                 </button>
               ))}
             </div>
@@ -254,11 +254,11 @@ export default function GraphQueryBuilder({ selectedNode, onApplyQuery, discover
         >
           <div className="flex items-center justify-between gap-2 mb-2">
             <p className="text-xs font-semibold text-slate-300">Graph Pipeline</p>
-            <span className="text-[10px] text-slate-500">Datadog-style quick builder</span>
+            <span className="text-[12px] text-slate-500">Datadog-style quick builder</span>
           </div>
 
           {blocks.length === 0 ? (
-            <div className="text-[11px] text-slate-500 py-6 text-center">Drop a block here to start building a graph query</div>
+            <div className="text-[12px] text-slate-500 py-6 text-center">Drop a block here to start building a graph query</div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               {blocks.map((block, idx) => {
@@ -271,7 +271,7 @@ export default function GraphQueryBuilder({ selectedNode, onApplyQuery, discover
                     key={block.id}
                     className={`flex items-center gap-1.5 border rounded px-2 py-1 ${active ? "border-sky-400/60 bg-sky-500/10" : "border-slate-700 bg-slate-900"}`}
                   >
-                    <button type="button" onClick={() => setActiveBlockId(block.id)} className="flex items-center gap-1.5 text-[11px] text-slate-200">
+                    <button type="button" onClick={() => setActiveBlockId(block.id)} className="flex items-center gap-1.5 text-[12px] text-slate-200">
                       <Icon className="w-3.5 h-3.5" />
                       {meta?.label || block.type}
                     </button>
@@ -287,9 +287,9 @@ export default function GraphQueryBuilder({ selectedNode, onApplyQuery, discover
         </div>
 
         <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-2">
-          <label className="text-[10px] text-slate-500">
+          <label className="text-[12px] text-slate-500">
             Group by
-            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1">
+            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1">
               <option value="service">service</option>
               <option value="asset">asset</option>
               <option value="intent">intent</option>
@@ -298,18 +298,18 @@ export default function GraphQueryBuilder({ selectedNode, onApplyQuery, discover
             </select>
           </label>
 
-          <label className="text-[10px] text-slate-500">
+          <label className="text-[12px] text-slate-500">
             Rate window
-            <select value={window} onChange={(e) => setWindow(e.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1">
+            <select value={window} onChange={(e) => setWindow(e.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1">
               <option value="1m">1m</option>
               <option value="5m">5m</option>
               <option value="15m">15m</option>
             </select>
           </label>
 
-          <label className="text-[10px] text-slate-500">
+          <label className="text-[12px] text-slate-500">
             Aggregation
-            <select value={aggregation} onChange={(e) => setAggregation(e.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1">
+            <select value={aggregation} onChange={(e) => setAggregation(e.target.value)} className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1">
               <option value="sum">sum</option>
               <option value="avg">avg</option>
               <option value="max">max</option>
@@ -326,12 +326,12 @@ export default function GraphQueryBuilder({ selectedNode, onApplyQuery, discover
               type="button"
               disabled={!builtQuery}
               onClick={() => onApplyQuery(builtQuery)}
-              className="px-2.5 py-1 text-[11px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10 disabled:opacity-40"
+              className="px-2.5 py-1 text-[12px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10 disabled:opacity-40"
             >
               Use in chart
             </button>
           </div>
-          <pre className="mt-2 text-[11px] text-slate-300 whitespace-pre-wrap break-words">{builtQuery || "No query generated yet"}</pre>
+          <pre className="mt-2 text-[12px] text-slate-300 whitespace-pre-wrap break-words">{builtQuery || "No query generated yet"}</pre>
         </div>
       </div>
     </div>
