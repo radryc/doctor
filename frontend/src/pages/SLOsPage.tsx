@@ -454,20 +454,21 @@ function SloRow({
   return (
     <div
       className="slo-table__row slo-table__row--clickable"
-      role="button"
-      tabIndex={0}
       title="Open SLO detail"
       onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
     >
       <span>
-        <strong>{view.slo.name}</strong>
-        <small>{view.slo.service || view.slo.sli.service || view.slo.id}</small>
+        <button
+          type="button"
+          className="slo-open-link"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen();
+          }}
+        >
+          <strong>{view.slo.name}</strong>
+          <small>{view.slo.service || view.slo.sli.service || view.slo.id}</small>
+        </button>
       </span>
       <span>{view.slo.objective.toFixed(2)}% / {view.slo.window || "672h"}</span>
       <span>{sli(status?.sli)}</span>

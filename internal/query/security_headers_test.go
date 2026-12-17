@@ -32,6 +32,25 @@ func TestSecurityHeadersOnAPIAndUI(t *testing.T) {
 	}
 }
 
+func TestSecurityHeadersAllowSiblingAgentHost(t *testing.T) {
+	svc := &Service{}
+	handler := svc.Handler()
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Host = "doctor.strata.local"
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	got := rec.Header().Get("Content-Security-Policy")
+	if !strings.Contains(got, "http://agent.strata.local") || !strings.Contains(got, "https://agent.strata.local") {
+		t.Fatalf("CSP does not allow embedded UI sibling host: %q", got)
+	}
+}
+
+func TestSecurityHeadersNoSiblingForLoopback(t *testing.T) {
+	if got := doctorCSPForHost("localhost:18080"); strings.Contains(got, "agent.") {
+		t.Fatalf("loopback CSP unexpectedly rewrote host: %q", got)
+	}
+}
+
 func TestSecurityHeadersHSTSOnlyWithTLS(t *testing.T) {
 	svc := &Service{}
 	handler := svc.Handler()

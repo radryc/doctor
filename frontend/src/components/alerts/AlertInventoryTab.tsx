@@ -78,14 +78,14 @@ function instanceBadges(counts: AlertInstanceCounts) {
     { key: "resolved", value: counts.resolved, className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" },
   ].filter((item) => item.value > 0);
   if (items.length === 0) {
-    return <span className="text-[11px] text-slate-500">none</span>;
+    return <span className="text-[12px] text-slate-500">none</span>;
   }
   return (
     <span className="flex flex-wrap gap-1">
       {items.map((item) => (
         <span
           key={item.key}
-          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${item.className}`}
+          className={`rounded border px-1.5 py-0.5 text-[12px] font-semibold ${item.className}`}
           title={`${item.value} ${item.key}`}
         >
           {item.value} {item.key}
@@ -99,7 +99,7 @@ function definitionDetail(def: AlertDefinition) {
   if (def.expr) {
     return (
       <code
-        className="block max-w-[520px] truncate rounded bg-slate-950/70 px-2 py-1 font-mono text-[10px] text-slate-300"
+        className="block max-w-[520px] truncate rounded bg-slate-950/70 px-2 py-1 font-mono text-[12px] text-slate-300"
         title={def.expr}
       >
         {def.expr}
@@ -108,15 +108,15 @@ function definitionDetail(def: AlertDefinition) {
   }
   if (def.engine === "guardian") {
     return (
-      <span className="text-[11px] text-slate-400">
+      <span className="text-[12px] text-slate-400">
         Built-in Guardian partition alert{def.for && def.for !== "0s" ? ` · for ${def.for}` : ""}
       </span>
     );
   }
   if (def.engine === "aws" || def.engine === "gcp") {
-    return <span className="text-[11px] text-slate-400">{def.summary || "Managed pull source"}</span>;
+    return <span className="text-[12px] text-slate-400">{def.summary || "Managed pull source"}</span>;
   }
-  return <span className="text-[11px] text-slate-400">{def.summary || "No expression recorded"}</span>;
+  return <span className="text-[12px] text-slate-400">{def.summary || "No expression recorded"}</span>;
 }
 
 export default function AlertInventoryTab({
@@ -166,12 +166,12 @@ export default function AlertInventoryTab({
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
               <BookOpen size={16} /> Alerts inventory
             </h2>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[12px] text-slate-500">
               Every alert available for <span className="font-mono text-slate-400">{partition}</span>: Sentinel
               PromQL/guided rules, Guardian built-ins, AWS/GCP source policies, and unmanaged source alerts.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
             <span className="rounded border border-slate-600/40 bg-slate-800/40 px-2 py-1 text-slate-300">
               {definedCount} defined
             </span>
@@ -216,7 +216,7 @@ export default function AlertInventoryTab({
             <option value="gcp">GCP source</option>
             <option value="source">Unmanaged source</option>
           </select>
-          <span className="ml-auto text-[11px] text-slate-500">
+          <span className="ml-auto text-[12px] text-slate-500">
             {withInstances} with live instances · {filtered.length} shown
           </span>
         </div>
@@ -241,33 +241,33 @@ export default function AlertInventoryTab({
                 <tr key={`${def.source}:${def.engine}:${def.name}`} className="hover:bg-slate-800/40">
                   <td className="px-3 py-2">
                     <div className="font-medium text-slate-200">{def.name}</div>
-                    <div className="mt-0.5 text-[10px] text-slate-500">
+                    <div className="mt-0.5 text-[12px] text-slate-500">
                       {def.group ? `group ${def.group}` : def.source}
                     </div>
                   </td>
                   <td className="px-3 py-2">
-                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${engineClass(def.engine)}`}>
+                    <span className={`rounded border px-1.5 py-0.5 text-[12px] font-semibold ${engineClass(def.engine)}`}>
                       {engineLabel(def.engine)}
                     </span>
                   </td>
                   <td className="px-3 py-2">{definitionDetail(def)}</td>
                   <td className="px-3 py-2 text-slate-400">{def.for && def.for !== "0s" ? def.for : "—"}</td>
                   <td className="px-3 py-2">
-                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${severityClass(def.severity)}`}>
+                    <span className={`rounded border px-1.5 py-0.5 text-[12px] font-semibold uppercase ${severityClass(def.severity)}`}>
                       {def.severity || "—"}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-[11px] text-slate-400">
+                  <td className="px-3 py-2 text-[12px] text-slate-400">
                     {def.notify?.length ? def.notify.join(", ") : "default routing"}
                   </td>
                   <td className="px-3 py-2">{instanceBadges(def.instances)}</td>
                   <td className="px-3 py-2">
                     {def.defined ? (
-                      <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                      <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[12px] text-emerald-300">
                         defined
                       </span>
                     ) : (
-                      <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300">
+                      <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[12px] text-amber-300">
                         unmanaged
                       </span>
                     )}
@@ -277,7 +277,7 @@ export default function AlertInventoryTab({
                       <button
                         type="button"
                         onClick={() => onOpenInstances(def.name, def.source)}
-                        className="text-[11px] text-cyan-300 hover:text-cyan-200"
+                        className="text-[12px] text-cyan-300 hover:text-cyan-200"
                       >
                         View instances
                       </button>
@@ -296,7 +296,7 @@ export default function AlertInventoryTab({
           </table>
         </div>
 
-        <div className="border-t border-slate-800 px-4 py-2 text-[10px] text-slate-500">
+        <div className="border-t border-slate-800 px-4 py-2 text-[12px] text-slate-500">
           Defined rows are evaluated rules or source policies. Unmanaged rows are live source alerts without a
           rule definition (for example Guardian pushes or <span className="font-mono">source=test</span> smoke
           tests); they are listed here so they are never invisible.
@@ -309,7 +309,7 @@ export default function AlertInventoryTab({
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
               <ListChecks size={16} /> Rule editor
             </h2>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[12px] text-slate-500">
               Create PromQL or guided rules. Saving reloads the inventory and the alert instances.
             </p>
           </div>

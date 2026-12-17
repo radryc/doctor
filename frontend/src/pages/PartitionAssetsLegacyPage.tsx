@@ -2243,7 +2243,7 @@ export default function PartitionAssetsLegacyPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-[10px] text-slate-500">
+          <div className="flex items-center gap-2 text-[12px] text-slate-500">
             <span className="flex items-center gap-1"><Server className="w-3 h-3" />{allAssets.length} assets</span>
             <span className="w-px h-3 bg-slate-700" />
             <span className="flex items-center gap-1"><Network className="w-3 h-3" />{partitionModel.intents.length} intents</span>
@@ -2259,17 +2259,17 @@ export default function PartitionAssetsLegacyPage() {
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 px-3 py-1.5">
               <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-              <span className="text-[11px] text-emerald-400 font-bold font-mono">{ok}</span>
-              <span className="text-[10px] text-slate-500">healthy</span>
+              <span className="text-[12px] text-emerald-400 font-bold font-mono">{ok}</span>
+              <span className="text-[12px] text-slate-500">healthy</span>
             </div>
             <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 px-3 py-1.5">
               <AlertTriangle className="w-3 h-3 text-amber-400" />
-              <span className="text-[11px] text-amber-400 font-bold font-mono">{deg}</span>
-              <span className="text-[10px] text-slate-500">degraded</span>
+              <span className="text-[12px] text-amber-400 font-bold font-mono">{deg}</span>
+              <span className="text-[12px] text-slate-500">degraded</span>
             </div>
             <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 px-3 py-1.5">
-              <span className="text-[11px] text-red-400 font-bold font-mono">{crit}</span>
-              <span className="text-[10px] text-slate-500">critical</span>
+              <span className="text-[12px] text-red-400 font-bold font-mono">{crit}</span>
+              <span className="text-[12px] text-slate-500">critical</span>
             </div>
           </div>
 
@@ -2280,7 +2280,7 @@ export default function PartitionAssetsLegacyPage() {
               <button
                 key={m}
                 onClick={() => handleRangeChange(m)}
-                className={`px-2.5 py-1 text-[11px] rounded border font-mono transition-colors ${
+                className={`px-2.5 py-1 text-[12px] rounded border font-mono transition-colors ${
                   timeRange === m
                     ? "bg-sky-500/20 border-sky-400/60 text-sky-300"
                     : "bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-300"
@@ -2293,17 +2293,17 @@ export default function PartitionAssetsLegacyPage() {
 
           <div className="flex-1" />
 
-          <label className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 border border-slate-700 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer transition-colors relative">
+          <label className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 border border-slate-700 text-[12px] text-slate-300 hover:bg-slate-800 cursor-pointer transition-colors relative">
             <Upload className="w-3 h-3" />
             Helper
             <input type="file" accept=".json" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
           </label>
           {helperManifest && (
-            <span className="text-[10px] text-emerald-400">{Object.keys(helperManifest.assets).length} configured</span>
+            <span className="text-[12px] text-emerald-400">{Object.keys(helperManifest.assets).length} configured</span>
           )}
         </div>
         {(uploadError || partitionError) && (
-          <div className="px-6 pb-2 text-[11px] space-y-1">
+          <div className="px-6 pb-2 text-[12px] space-y-1">
             {uploadError && <div className="text-amber-400">{uploadError}</div>}
             {partitionError && <div className="text-amber-400">{partitionError}</div>}
           </div>
@@ -2312,7 +2312,7 @@ export default function PartitionAssetsLegacyPage() {
         {/* Topology graph */}
         <div className="px-6 pb-4">
           <div className="bg-slate-900/60 border border-slate-800 overflow-hidden relative">
-            <div className="px-3 py-2 border-b border-slate-800/60 flex items-center justify-between text-[10px] text-slate-500 bg-slate-950/60">
+            <div className="px-3 py-2 border-b border-slate-800/60 flex items-center justify-between text-[12px] text-slate-500 bg-slate-950/60">
               <span className="uppercase tracking-wider">
                 Topology Map
                 {selectedNode && (
@@ -2322,14 +2322,14 @@ export default function PartitionAssetsLegacyPage() {
                 )}
               </span>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-slate-600">
+                <span className="text-[12px] text-slate-600">
                   {hiddenInfrastructureCount > 0 && !showInfrastructure
                     ? `${hiddenInfrastructureCount} infra hidden`
                     : ""}
                 </span>
                 <button
                   onClick={() => setShowInfrastructure((value) => !value)}
-                  className={`px-2 py-0.5 border text-[10px] transition-colors ${
+                  className={`px-2 py-0.5 border text-[12px] transition-colors ${
                     showInfrastructure
                       ? "border-amber-500/50 text-amber-300 bg-amber-500/10"
                       : "border-slate-700 text-slate-400 hover:text-slate-200"
@@ -2500,7 +2500,7 @@ export default function PartitionAssetsLegacyPage() {
               {/* Copy dashboard link */}
               <button
                 onClick={() => setStateEditorOpen((v) => !v)}
-                className={`px-3 py-2 text-[10px] transition-colors ${
+                className={`px-3 py-2 text-[12px] transition-colors ${
                   stateEditorOpen ? "text-sky-300" : "text-slate-400 hover:text-slate-200"
                 }`}
                 title="Open location.state editor"
@@ -2509,7 +2509,7 @@ export default function PartitionAssetsLegacyPage() {
               </button>
               <button
                 onClick={handleCopyLink}
-                className="flex items-center gap-1 px-3 py-2 text-[10px] text-slate-400 hover:text-slate-200 transition-colors"
+                className="flex items-center gap-1 px-3 py-2 text-[12px] text-slate-400 hover:text-slate-200 transition-colors"
                 title="Copy dashboard link"
               >
                 {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Link2 className="w-3 h-3" />}
@@ -2524,22 +2524,22 @@ export default function PartitionAssetsLegacyPage() {
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-semibold text-slate-300">location.state editor</p>
                     <div className="flex items-center gap-2">
-                      <button onClick={hydrateStateEditor} className="px-2 py-1 text-[10px] border border-slate-700 text-slate-300 hover:bg-slate-800">
+                      <button onClick={hydrateStateEditor} className="px-2 py-1 text-[12px] border border-slate-700 text-slate-300 hover:bg-slate-800">
                         Load current
                       </button>
-                      <button onClick={applyStateEditor} className="px-2 py-1 text-[10px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10">
+                      <button onClick={applyStateEditor} className="px-2 py-1 text-[12px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10">
                         Apply state
                       </button>
                     </div>
                   </div>
-                  <p className="text-[10px] text-slate-500">Edit JSON and apply to update this page state in-place.</p>
+                  <p className="text-[12px] text-slate-500">Edit JSON and apply to update this page state in-place.</p>
                   <textarea
                     value={stateEditorText}
                     onChange={(e) => setStateEditorText(e.target.value)}
-                    className="w-full h-44 bg-slate-900 border border-slate-700 text-[11px] text-slate-200 font-mono p-2 outline-none focus:border-sky-500/60"
+                    className="w-full h-44 bg-slate-900 border border-slate-700 text-[12px] text-slate-200 font-mono p-2 outline-none focus:border-sky-500/60"
                     spellCheck={false}
                   />
-                  {stateEditorError && <p className="text-[10px] text-rose-400">{stateEditorError}</p>}
+                  {stateEditorError && <p className="text-[12px] text-rose-400">{stateEditorError}</p>}
                 </div>
               )}
 
@@ -2564,19 +2564,19 @@ export default function PartitionAssetsLegacyPage() {
                         title={healthMetricStatus === "unknown" ? "Topology health" : `Health metric: ${healthMetricStatus}`}
                       />
                       <span className="text-sm font-semibold text-slate-200">{selectedNode.name}</span>
-                      <span className="text-[10px] text-slate-500 uppercase px-1.5 py-0.5 bg-slate-800 rounded">
+                      <span className="text-[12px] text-slate-500 uppercase px-1.5 py-0.5 bg-slate-800 rounded">
                         {resolveNodeKind(selectedNode)}
                       </span>
                     </div>
                     {selectedNode.partition && (
-                      <span className="text-[10px] text-slate-500">{selectedNode.partition}</span>
+                      <span className="text-[12px] text-slate-500">{selectedNode.partition}</span>
                     )}
                     {selectedNode.intent && (
-                      <span className="text-[10px] text-slate-500">/ {selectedNode.intent}</span>
+                      <span className="text-[12px] text-slate-500">/ {selectedNode.intent}</span>
                     )}
                     {healthRule && healthMetricStatus !== "unknown" && (
                       <span
-                        className="text-[10px] font-mono px-2 py-0.5 rounded border"
+                        className="text-[12px] font-mono px-2 py-0.5 rounded border"
                         style={{
                           color: healthColor(healthMetricStatus),
                           borderColor: `${healthColor(healthMetricStatus)}66`,
@@ -2593,7 +2593,7 @@ export default function PartitionAssetsLegacyPage() {
                     <div className="flex-1" />
                     {/* Helper config hint */}
                     {helperManifest && selectedNode.name in helperManifest.assets && (
-                      <span className="text-[10px] text-emerald-400 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded">
+                      <span className="text-[12px] text-emerald-400 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded">
                         configured
                       </span>
                     )}
@@ -2608,7 +2608,7 @@ export default function PartitionAssetsLegacyPage() {
                             <Activity className="w-3.5 h-3.5 text-cyan-400" />
                             Key metric (auto-detected)
                           </h3>
-                          <span className="text-[10px] text-slate-500">
+                          <span className="text-[12px] text-slate-500">
                             {selectedNode.name} · {selectedNode.intent || selectedNode.partition}
                           </span>
                         </div>
@@ -2616,7 +2616,7 @@ export default function PartitionAssetsLegacyPage() {
                           <div className="h-44 flex items-center justify-center"><Loader2 className="w-5 h-5 text-slate-600 animate-spin" /></div>
                         ) : detectedMetric ? (
                           <>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[12px] text-slate-400">
                               <span className="font-mono text-slate-300">{detectedMetric}</span>
                               <span className="text-slate-600"> · automatically selected from the node’s available series</span>
                             </p>
@@ -2635,7 +2635,7 @@ export default function PartitionAssetsLegacyPage() {
                             </div>
                           </>
                         ) : (
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-[12px] text-slate-500">
                             No metric series found for this node. The Metrics and Graphs tabs are hidden.
                           </p>
                         )}
@@ -2649,7 +2649,7 @@ export default function PartitionAssetsLegacyPage() {
                             Health metric (auto-detected)
                           </h3>
                           <span
-                            className="text-[10px] px-2 py-0.5 rounded border uppercase tracking-wider"
+                            className="text-[12px] px-2 py-0.5 rounded border uppercase tracking-wider"
                             style={{
                               color: healthColor(healthMetricStatus),
                               borderColor: `${healthColor(healthMetricStatus)}66`,
@@ -2660,11 +2660,11 @@ export default function PartitionAssetsLegacyPage() {
                         </div>
                         {healthRule ? (
                           <>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[12px] text-slate-400">
                               <span className="font-mono text-slate-300">{healthRule.metric}</span>
                               <span className="text-slate-600"> · {healthRule.label} · source: {healthRule.source}</span>
                             </p>
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[12px] text-slate-500">
                               Rule: {healthRuleText(healthRule)}.{" "}
                               {healthMetricLoading
                                 ? "Querying…"
@@ -2676,7 +2676,7 @@ export default function PartitionAssetsLegacyPage() {
                             </p>
                           </>
                         ) : (
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-[12px] text-slate-500">
                             No single health metric is defined for this asset type. Use a helper manifest metric to override it.
                           </p>
                         )}
@@ -2690,18 +2690,18 @@ export default function PartitionAssetsLegacyPage() {
                           <button
                             onClick={() => void runCustomQuery()}
                             disabled={customLoading}
-                            className="px-2.5 py-1 text-[11px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10 disabled:opacity-50"
+                            className="px-2.5 py-1 text-[12px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10 disabled:opacity-50"
                           >
                             {customLoading ? "Running..." : "Run query"}
                           </button>
                         </div>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-[12px] text-slate-500">
                           Macros: <span className="font-mono">$serviceRegex</span>, <span className="font-mono">$asset</span>, <span className="font-mono">$node</span>, <span className="font-mono">$intent</span>, <span className="font-mono">$partition</span>
                         </p>
                         <textarea
                           value={customQuery}
                           onChange={(e) => setCustomQuery(e.target.value)}
-                          className="w-full h-20 bg-slate-900 border border-slate-700 text-[11px] text-slate-200 font-mono p-2 outline-none focus:border-sky-500/60"
+                          className="w-full h-20 bg-slate-900 border border-slate-700 text-[12px] text-slate-200 font-mono p-2 outline-none focus:border-sky-500/60"
                           spellCheck={false}
                         />
                         <div className="h-44">
@@ -2732,7 +2732,7 @@ export default function PartitionAssetsLegacyPage() {
                               Latency (p95 & p99 ms)
                             </h3>
                             {metricSource !== "none" && (
-                              <span className={`text-[10px] px-2 py-0.5 rounded border ${sourceBadgeClass(metricSource)}`}>
+                              <span className={`text-[12px] px-2 py-0.5 rounded border ${sourceBadgeClass(metricSource)}`}>
                                 {sourceBadgeLabel(metricSource)}
                               </span>
                             )}
@@ -2794,7 +2794,7 @@ export default function PartitionAssetsLegacyPage() {
                             Trace Flow
                           </h3>
                           {selectedTrace ? (
-                            <span className="text-[10px] text-slate-500 font-mono truncate" title={selectedTrace.trace_id}>
+                            <span className="text-[12px] text-slate-500 font-mono truncate" title={selectedTrace.trace_id}>
                               {selectedTrace.trace_id}
                             </span>
                           ) : null}
@@ -2814,7 +2814,7 @@ export default function PartitionAssetsLegacyPage() {
                           Recent Traces
                         </h3>
                         {tracesFallback && !tracesLoading ? (
-                          <p className="text-[10px] text-amber-400/80 mb-2">
+                          <p className="text-[12px] text-amber-400/80 mb-2">
                             No direct traces for {selectedNode.name}; showing traces from partition{" "}
                             <code>{selectedNode.partition}</code>.
                           </p>
@@ -2838,7 +2838,7 @@ export default function PartitionAssetsLegacyPage() {
                                 }`}
                               >
                                 <div className="truncate">{trace.service || "unknown"}</div>
-                                <div className="truncate text-[10px] text-slate-500 mt-0.5">{trace.trace_id.slice(0, 16)}</div>
+                                <div className="truncate text-[12px] text-slate-500 mt-0.5">{trace.trace_id.slice(0, 16)}</div>
                               </button>
                             ))}
                           </div>
@@ -2879,19 +2879,19 @@ export default function PartitionAssetsLegacyPage() {
                               <ScrollText className="w-3.5 h-3.5 text-amber-400" />
                               Log Entries
                             </h3>
-                            <span className="text-[10px] text-slate-500">{logs.length} entries</span>
+                            <span className="text-[12px] text-slate-500">{logs.length} entries</span>
                           </div>
                           <div className="space-y-0.5 max-h-[500px] overflow-y-auto">
                             {logs.map((log, i) => (
                               <div key={i} className="flex items-start gap-2 px-2.5 py-1.5 bg-slate-950/60 border border-slate-800/40 hover:border-slate-700/60 transition-colors group">
-                                <span className="text-[10px] text-slate-600 font-mono shrink-0 w-[52px] pt-px">
+                                <span className="text-[12px] text-slate-600 font-mono shrink-0 w-[52px] pt-px">
                                   {new Date(log.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                                 </span>
-                                <span className={`text-[9px] px-1 py-px rounded border shrink-0 ${logSevBadge(sevKey(log.severity_text ?? ""))}`}>
+                                <span className={`text-[12px] px-1 py-px rounded border shrink-0 ${logSevBadge(sevKey(log.severity_text ?? ""))}`}>
                                   {sevKey(log.severity_text ?? "")}
                                 </span>
-                                <span className="text-[10px] text-slate-500 font-mono shrink-0 max-w-[100px] truncate">{log.service || "-"}</span>
-                                <span className="text-[11px] text-slate-300 leading-relaxed break-all">{log.body}</span>
+                                <span className="text-[12px] text-slate-500 font-mono shrink-0 max-w-[100px] truncate">{log.service || "-"}</span>
+                                <span className="text-[12px] text-slate-300 leading-relaxed break-all">{log.body}</span>
                               </div>
                             ))}
                           </div>
@@ -2905,7 +2905,7 @@ export default function PartitionAssetsLegacyPage() {
                     <div className="space-y-4">
                       <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-4">
                         <h3 className="text-xs font-semibold text-slate-300 mb-2">Graph Editor</h3>
-                        <p className="text-[10px] text-slate-500 mb-3">
+                        <p className="text-[12px] text-slate-500 mb-3">
                           Build graph queries from metrics, logs, and traces. Drag blocks into the pipeline, then apply the generated query to the Metrics chart.
                         </p>
                         <GraphQueryBuilder
@@ -2919,63 +2919,63 @@ export default function PartitionAssetsLegacyPage() {
                       <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-4 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-xs font-semibold text-slate-300">Ad-hoc Boards (local to this browser)</h3>
-                          {graphsNotice && <span className="text-[10px] text-emerald-300">{graphsNotice}</span>}
+                          {graphsNotice && <span className="text-[12px] text-emerald-300">{graphsNotice}</span>}
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                          <label className="text-[10px] text-slate-500">
+                          <label className="text-[12px] text-slate-500">
                             Graph title
                             <input
                               value={graphTitle}
                               onChange={(e) => setGraphTitle(e.target.value)}
-                              className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1"
+                              className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1"
                               placeholder="My latency graph"
                             />
                           </label>
-                          <label className="text-[10px] text-slate-500">
+                          <label className="text-[12px] text-slate-500">
                             Dashboard name
                             <input
                               value={dashboardName}
                               onChange={(e) => setDashboardName(e.target.value)}
-                              className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1"
+                              className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1"
                               placeholder="Ops overview"
                             />
                           </label>
                           <div className="flex items-end gap-2">
                             <button
                               onClick={() => void addAdhocGraphFromCurrent()}
-                              className="px-2.5 py-1 text-[11px] border border-cyan-500/60 text-cyan-300 hover:bg-cyan-500/10"
+                              className="px-2.5 py-1 text-[12px] border border-cyan-500/60 text-cyan-300 hover:bg-cyan-500/10"
                             >
                               Add ad-hoc graph
                             </button>
                             <button
                               onClick={saveCurrentQueryAsGraph}
-                              className="px-2.5 py-1 text-[11px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10"
+                              className="px-2.5 py-1 text-[12px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10"
                             >
                               Save graph
                             </button>
                             <button
                               onClick={saveDashboard}
-                              className="px-2.5 py-1 text-[11px] border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500/10"
+                              className="px-2.5 py-1 text-[12px] border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500/10"
                             >
                               Save dashboard
                             </button>
                             <button
                               onClick={() => exportSavedBoards("json")}
-                              className="px-2.5 py-1 text-[11px] border border-indigo-500/60 text-indigo-300 hover:bg-indigo-500/10"
+                              className="px-2.5 py-1 text-[12px] border border-indigo-500/60 text-indigo-300 hover:bg-indigo-500/10"
                               title="Download saved graphs and dashboards as JSON"
                             >
                               Export JSON
                             </button>
                             <button
                               onClick={() => exportSavedBoards("yaml")}
-                              className="px-2.5 py-1 text-[11px] border border-indigo-500/60 text-indigo-300 hover:bg-indigo-500/10"
+                              className="px-2.5 py-1 text-[12px] border border-indigo-500/60 text-indigo-300 hover:bg-indigo-500/10"
                               title="Download saved graphs and dashboards as YAML"
                             >
                               Export YAML
                             </button>
                             <button
                               onClick={() => importInputRef.current?.click()}
-                              className="px-2.5 py-1 text-[11px] border border-fuchsia-500/60 text-fuchsia-300 hover:bg-fuchsia-500/10"
+                              className="px-2.5 py-1 text-[12px] border border-fuchsia-500/60 text-fuchsia-300 hover:bg-fuchsia-500/10"
                               title="Upload saved graphs and dashboards from a JSON or YAML file"
                             >
                               Import JSON/YAML
@@ -2990,26 +2990,26 @@ export default function PartitionAssetsLegacyPage() {
                           </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                          <label className="text-[10px] text-slate-500">
+                          <label className="text-[12px] text-slate-500">
                             Graph affected partitions
                             <input
                               value={graphPartitions}
                               onChange={(e) => setGraphPartitions(e.target.value)}
-                              className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1"
+                              className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1"
                               placeholder="agent, monofs"
                             />
                           </label>
-                          <label className="text-[10px] text-slate-500">
+                          <label className="text-[12px] text-slate-500">
                             Dashboard affected partitions
                             <input
                               value={dashboardPartitions}
                               onChange={(e) => setDashboardPartitions(e.target.value)}
-                              className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1"
+                              className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1"
                               placeholder="agent, monofs"
                             />
                           </label>
                         </div>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-[12px] text-slate-500">
                           Saved graphs are stored in this browser. Use a Dashboard for shared partition-scoped storage:
                           the server requires maintainer/admin on every listed partition.
                         </p>
@@ -3021,12 +3021,12 @@ export default function PartitionAssetsLegacyPage() {
                           <button
                             onClick={() => void runCustomQuery()}
                             disabled={customLoading || !selectedNode}
-                            className="px-2.5 py-1 text-[11px] border border-cyan-500/60 text-cyan-300 hover:bg-cyan-500/10 disabled:opacity-40"
+                            className="px-2.5 py-1 text-[12px] border border-cyan-500/60 text-cyan-300 hover:bg-cyan-500/10 disabled:opacity-40"
                           >
                             {customLoading ? "Running..." : "Run preview"}
                           </button>
                         </div>
-                        <pre className="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 p-2 overflow-x-auto">{customQuery}</pre>
+                        <pre className="text-[12px] text-slate-300 bg-slate-900 border border-slate-800 p-2 overflow-x-auto">{customQuery}</pre>
                         <div className="h-44">
                           {customLoading ? (
                             <div className="h-full flex items-center justify-center"><Loader2 className="w-5 h-5 text-slate-600 animate-spin" /></div>
@@ -3047,7 +3047,7 @@ export default function PartitionAssetsLegacyPage() {
                       <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-4 space-y-3">
                         <h3 className="text-xs font-semibold text-slate-300">Ad-hoc Graph Board</h3>
                         {adhocGraphs.length === 0 ? (
-                          <p className="text-[11px] text-slate-500">No ad-hoc graphs yet. Add one from the current query.</p>
+                          <p className="text-[12px] text-slate-500">No ad-hoc graphs yet. Add one from the current query.</p>
                         ) : (
                           <div
                             className="grid gap-3"
@@ -3079,37 +3079,37 @@ export default function PartitionAssetsLegacyPage() {
                                       const value = e.target.value;
                                       setAdhocGraphs((prev) => prev.map((g) => (g.id === graph.id ? { ...g, title: value } : g)));
                                     }}
-                                    className="flex-1 bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1"
+                                    className="flex-1 bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1"
                                   />
                                   <button
                                     onClick={() => moveAdhocGraphBy(graph.id, -1)}
-                                    className="px-2 py-1 text-[10px] border border-slate-700 text-slate-300 hover:bg-slate-800"
+                                    className="px-2 py-1 text-[12px] border border-slate-700 text-slate-300 hover:bg-slate-800"
                                     title="Move up"
                                   >
                                     Up
                                   </button>
                                   <button
                                     onClick={() => moveAdhocGraphBy(graph.id, 1)}
-                                    className="px-2 py-1 text-[10px] border border-slate-700 text-slate-300 hover:bg-slate-800"
+                                    className="px-2 py-1 text-[12px] border border-slate-700 text-slate-300 hover:bg-slate-800"
                                     title="Move down"
                                   >
                                     Down
                                   </button>
                                   <button
                                     onClick={() => void refreshAdhocGraph(graph.id, graph.query, graph.rangeMinutes)}
-                                    className="px-2 py-1 text-[10px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10"
+                                    className="px-2 py-1 text-[12px] border border-sky-500/60 text-sky-300 hover:bg-sky-500/10"
                                   >
                                     Refresh
                                   </button>
                                   <button
                                     onClick={() => setAdhocGraphs((prev) => prev.filter((g) => g.id !== graph.id))}
-                                    className="px-2 py-1 text-[10px] border border-rose-500/60 text-rose-300 hover:bg-rose-500/10"
+                                    className="px-2 py-1 text-[12px] border border-rose-500/60 text-rose-300 hover:bg-rose-500/10"
                                   >
                                     Remove
                                   </button>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
-                                  <label className="text-[10px] text-slate-500">
+                                  <label className="text-[12px] text-slate-500">
                                     Range
                                     <select
                                       value={graph.rangeMinutes}
@@ -3117,14 +3117,14 @@ export default function PartitionAssetsLegacyPage() {
                                         const value = Number(e.target.value) || 60;
                                         setAdhocGraphs((prev) => prev.map((g) => (g.id === graph.id ? { ...g, rangeMinutes: value } : g)));
                                       }}
-                                      className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1"
+                                      className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1"
                                     >
                                       {TIME_OPTIONS.map((m) => (
                                         <option key={m} value={m}>{minutesLabel(m)}</option>
                                       ))}
                                     </select>
                                   </label>
-                                  <label className="text-[10px] text-slate-500">
+                                  <label className="text-[12px] text-slate-500">
                                     Auto-refresh (sec, 0=off)
                                     <input
                                       type="number"
@@ -3135,7 +3135,7 @@ export default function PartitionAssetsLegacyPage() {
                                         const value = Math.max(0, Number(e.target.value) || 0);
                                         setAdhocGraphs((prev) => prev.map((g) => (g.id === graph.id ? { ...g, refreshIntervalSec: value } : g)));
                                       }}
-                                      className="mt-1 w-full bg-slate-900 border border-slate-700 text-[11px] text-slate-200 px-2 py-1"
+                                      className="mt-1 w-full bg-slate-900 border border-slate-700 text-[12px] text-slate-200 px-2 py-1"
                                     />
                                   </label>
                                 </div>
@@ -3145,7 +3145,7 @@ export default function PartitionAssetsLegacyPage() {
                                     const value = e.target.value;
                                     setAdhocGraphs((prev) => prev.map((g) => (g.id === graph.id ? { ...g, query: value } : g)));
                                   }}
-                                  className="w-full h-16 bg-slate-900 border border-slate-700 text-[11px] text-slate-200 font-mono p-2 outline-none focus:border-sky-500/60"
+                                  className="w-full h-16 bg-slate-900 border border-slate-700 text-[12px] text-slate-200 font-mono p-2 outline-none focus:border-sky-500/60"
                                 />
                                 <div className="h-44">
                                   {graph.loading ? (
@@ -3173,52 +3173,52 @@ export default function PartitionAssetsLegacyPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-xs font-semibold text-slate-300">Saved Graphs</h3>
                             <span
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[9px] font-bold uppercase tracking-wider text-amber-300"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[12px] font-bold uppercase tracking-wider text-amber-300"
                               title="Stored in this browser only. Not shared, permanent, or RBAC-enforced."
                             >
                               Local · ad-hoc
                             </span>
                           </div>
-                          <p className="text-[10px] text-amber-300/80">
+                          <p className="text-[12px] text-amber-300/80">
                             Not permanent or shared. These live in this browser and are not RBAC-enforced.
                             Promote one to a Dashboard for partition-scoped permanent storage.
                           </p>
                           {savedGraphs.length === 0 ? (
-                            <p className="text-[11px] text-slate-500">No saved graphs yet.</p>
+                            <p className="text-[12px] text-slate-500">No saved graphs yet.</p>
                           ) : (
                             <div className="space-y-2 max-h-64 overflow-y-auto">
                               {savedGraphs.map((graph) => (
                                 <div key={graph.id} className="border border-slate-800 rounded bg-slate-900/60 p-2">
                                   <div className="flex items-center gap-2">
-                                    <p className="text-[11px] text-slate-200 font-medium flex-1">{graph.title}</p>
+                                    <p className="text-[12px] text-slate-200 font-medium flex-1">{graph.title}</p>
                                     <span
-                                      className="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[9px] font-bold uppercase tracking-wider text-amber-300"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[12px] font-bold uppercase tracking-wider text-amber-300"
                                       title="Browser-local. Not a permanent shared dashboard."
                                     >
                                       Local
                                     </span>
                                   </div>
-                                  <p className="text-[10px] text-slate-500 truncate font-mono mt-1">{graph.query}</p>
+                                  <p className="text-[12px] text-slate-500 truncate font-mono mt-1">{graph.query}</p>
                                   {graph.partitions.length > 0 && (
-                                    <p className="text-[10px] text-slate-600 mt-1">partitions: {graph.partitions.join(", ")}</p>
+                                    <p className="text-[12px] text-slate-600 mt-1">partitions: {graph.partitions.join(", ")}</p>
                                   )}
                                   <div className="mt-2 flex items-center gap-2">
                                     <button
                                       onClick={() => void addSavedGraphToBoard(graph)}
-                                      className="px-2 py-1 text-[10px] border border-cyan-500/60 text-cyan-300 hover:bg-cyan-500/10"
+                                      className="px-2 py-1 text-[12px] border border-cyan-500/60 text-cyan-300 hover:bg-cyan-500/10"
                                     >
                                       Add to board
                                     </button>
                                     <button
                                       onClick={() => void promoteSavedGraph(graph)}
-                                      className="px-2 py-1 text-[10px] border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500/10"
+                                      className="px-2 py-1 text-[12px] border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500/10"
                                       title="Create a permanent shared Doctor dashboard from this graph"
                                     >
                                       Promote
                                     </button>
                                     <button
                                       onClick={() => deleteSavedGraph(graph.id)}
-                                      className="px-2 py-1 text-[10px] border border-rose-500/60 text-rose-300 hover:bg-rose-500/10"
+                                      className="px-2 py-1 text-[12px] border border-rose-500/60 text-rose-300 hover:bg-rose-500/10"
                                     >
                                       Delete
                                     </button>
@@ -3233,44 +3233,44 @@ export default function PartitionAssetsLegacyPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-xs font-semibold text-slate-300">Saved Dashboards</h3>
                             <span
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[9px] font-bold uppercase tracking-wider text-amber-300"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[12px] font-bold uppercase tracking-wider text-amber-300"
                               title="Stored in this browser only. Not shared, permanent, or RBAC-enforced."
                             >
                               Local · ad-hoc
                             </span>
                           </div>
-                          <p className="text-[10px] text-amber-300/80">
+                          <p className="text-[12px] text-amber-300/80">
                             Browser-local board definitions. Use the Dashboards page for permanent shared storage.
                           </p>
                           {savedDashboards.length === 0 ? (
-                            <p className="text-[11px] text-slate-500">No saved dashboards yet.</p>
+                            <p className="text-[12px] text-slate-500">No saved dashboards yet.</p>
                           ) : (
                             <div className="space-y-2 max-h-64 overflow-y-auto">
                               {savedDashboards.map((dash) => (
                                 <div key={dash.id} className="border border-slate-800 rounded bg-slate-900/60 p-2">
                                   <div className="flex items-center gap-2">
-                                    <p className="text-[11px] text-slate-200 font-medium flex-1">{dash.name}</p>
+                                    <p className="text-[12px] text-slate-200 font-medium flex-1">{dash.name}</p>
                                     <span
-                                      className="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[9px] font-bold uppercase tracking-wider text-amber-300"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[12px] font-bold uppercase tracking-wider text-amber-300"
                                       title="Browser-local. Not a permanent shared dashboard."
                                     >
                                       Local
                                     </span>
                                   </div>
-                                  <p className="text-[10px] text-slate-500 mt-1">{dash.graphs.length} graph(s)</p>
+                                  <p className="text-[12px] text-slate-500 mt-1">{dash.graphs.length} graph(s)</p>
                                   {dash.partitions.length > 0 && (
-                                    <p className="text-[10px] text-slate-600 mt-1">partitions: {dash.partitions.join(", ")}</p>
+                                    <p className="text-[12px] text-slate-600 mt-1">partitions: {dash.partitions.join(", ")}</p>
                                   )}
                                   <div className="mt-2 flex items-center gap-2">
                                     <button
                                       onClick={() => void loadDashboard(dash)}
-                                      className="px-2 py-1 text-[10px] border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500/10"
+                                      className="px-2 py-1 text-[12px] border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500/10"
                                     >
                                       Load
                                     </button>
                                     <button
                                       onClick={() => deleteDashboard(dash.id)}
-                                      className="px-2 py-1 text-[10px] border border-rose-500/60 text-rose-300 hover:bg-rose-500/10"
+                                      className="px-2 py-1 text-[12px] border border-rose-500/60 text-rose-300 hover:bg-rose-500/10"
                                     >
                                       Delete
                                     </button>

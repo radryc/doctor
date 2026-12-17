@@ -114,7 +114,7 @@ func TestGuardianIntakeDeliversAndSilenceSuppresses(t *testing.T) {
 	if alert.Status != StatusFiring {
 		t.Fatalf("status = %s", alert.Status)
 	}
-	dispatcher := &Dispatcher{Store: store}
+	dispatcher := &Dispatcher{Store: store, URLPolicy: allowLoopbackDeliveryPolicy()}
 	if err := dispatcher.DispatchOnce(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestGoAlertDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dispatcher := &Dispatcher{Store: store}
+	dispatcher := &Dispatcher{Store: store, URLPolicy: allowLoopbackDeliveryPolicy()}
 	if err := dispatcher.DispatchOnce(ctx); err != nil {
 		t.Fatal(err)
 	}

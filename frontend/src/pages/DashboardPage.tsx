@@ -69,7 +69,7 @@ function StatusBadge({ health }: { health: string }) {
     <span
       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium capitalize"
       style={{
-        backgroundColor: `color-mix(in oklab, ${color} 14%, transparent)`,
+        backgroundColor: `color-mix(in oklab, ${color} 8%, transparent)`,
         color,
         border: `1px solid color-mix(in oklab, ${color} 30%, transparent)`,
       }}
@@ -97,7 +97,7 @@ function StatCard({
     <div className="bg-dark-800 border border-dark-600 rounded-xl p-4 flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <Icon size={15} className={color} />
-        <span className="text-[10px] text-gray-500 uppercase tracking-[0.12em] font-bold">
+        <span className="text-[12px] text-gray-500 uppercase tracking-[0.12em] font-bold">
           {label}
         </span>
       </div>
@@ -431,7 +431,7 @@ export default function DashboardPage() {
       <header className="shrink-0 border-b border-dark-600 app-header-glow">
         <div className="px-6 py-4 flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.22em] text-accent-cyan/80 font-semibold">
+            <p className="text-[12px] uppercase tracking-[0.22em] text-accent-cyan/80 font-semibold">
               On-call workspace
             </p>
             <h1 className="text-2xl font-bold text-gray-100 mt-1">Doctor Triage</h1>
@@ -505,14 +505,14 @@ export default function DashboardPage() {
               <Bell size={15} className="text-red-400" />
               Firing alerts
               {firingAlerts.length > 0 && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 font-bold">
+                <span className="text-[12px] px-2 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 font-bold">
                   {firingAlerts.length}
                 </span>
               )}
             </h2>
             <div className="flex items-center gap-3">
               {alertsLoading && (
-                <span className="text-[11px] text-gray-500">Refreshing alerts…</span>
+                <span className="text-[12px] text-gray-500">Refreshing alerts…</span>
               )}
               <Link
                 className="triage-action triage-action--primary"
@@ -550,7 +550,7 @@ export default function DashboardPage() {
                     className="flex items-start gap-3 px-1 py-2.5 transition-colors hover:bg-dark-700/50"
                   >
                     <span
-                      className={`mt-0.5 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${severityBadgeClass(
+                      className={`mt-0.5 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[12px] font-bold uppercase ${severityBadgeClass(
                         alert.severity
                       )}`}
                     >
@@ -561,16 +561,16 @@ export default function DashboardPage() {
                         <strong className="truncate text-xs font-semibold text-gray-200">
                           {title}
                         </strong>
-                        <span className="text-[10px] text-gray-500">{alert.partition}</span>
+                        <span className="text-[12px] text-gray-500">{alert.partition}</span>
                         {alert.acked && (
-                          <span className="text-[10px] text-emerald-400">acked</span>
+                          <span className="text-[12px] text-emerald-400">acked</span>
                         )}
                       </div>
                       {summary && summary !== title && (
-                        <p className="truncate text-[11px] text-gray-500">{summary}</p>
+                        <p className="truncate text-[12px] text-gray-500">{summary}</p>
                       )}
                     </div>
-                    <span className="shrink-0 text-[10px] tabular-nums text-gray-500">
+                    <span className="shrink-0 text-[12px] tabular-nums text-gray-500">
                       {alertAge(alert.startsAt)}
                     </span>
                     <ArrowUpRight size={12} className="mt-0.5 shrink-0 text-gray-600" />
@@ -590,12 +590,12 @@ export default function DashboardPage() {
                 <TriangleAlert size={15} className="text-accent-cyan" />
                 Needs attention
                 {triage.length > 0 && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold">
+                  <span className="text-[12px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold">
                     {triage.length}
                   </span>
                 )}
               </h2>
-              <span className="text-[11px] text-gray-500">Sorted by severity</span>
+              <span className="text-[12px] text-gray-500">Sorted by severity</span>
             </div>
 
             {triage.length === 0 ? (
@@ -616,7 +616,7 @@ export default function DashboardPage() {
                       <div className="triage-row__head">
                         <strong>{partition.name}</strong>
                         <StatusBadge health={partition.health || partition.displayStatus} />
-                        <span className="text-[11px] text-gray-500 ml-auto">
+                        <span className="text-[12px] text-gray-500 ml-auto">
                           {reconciledLabel(partition.lastReconciledAt)}
                         </span>
                       </div>
@@ -706,7 +706,7 @@ export default function DashboardPage() {
                 </a>
               )}
             </div>
-            <p className="text-[11px] text-gray-500 mt-3 leading-relaxed">
+            <p className="text-[12px] text-gray-500 mt-3 leading-relaxed">
               Press <kbd className="text-gray-400">⌘K</kbd> anywhere to jump to a partition or investigation.
             </p>
           </section>
@@ -782,7 +782,7 @@ export default function DashboardPage() {
           <div className="px-5 py-3 border-b border-dark-600 flex items-center gap-2">
             <Server size={14} className="text-accent-blue" />
             <h2 className="text-sm font-semibold text-gray-200">Partition health feed</h2>
-            <span className="text-[11px] text-gray-500 ml-auto">
+            <span className="text-[12px] text-gray-500 ml-auto">
               {partitions.length} partitions
             </span>
           </div>

@@ -26,21 +26,21 @@ export default function NodeDetailsPanel({
       ) : (
         <div className="mt-3 space-y-3">
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">Name</p>
+            <p className="text-[12px] uppercase tracking-wide text-gray-500">Name</p>
             <p className="text-sm font-medium text-gray-100 mt-1">{node.name}</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500">Type</p>
+              <p className="text-[12px] uppercase tracking-wide text-gray-500">Type</p>
               <p className="text-sm text-gray-200 mt-1">{node.type}</p>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500">Status</p>
+              <p className="text-[12px] uppercase tracking-wide text-gray-500">Status</p>
               <p className="text-sm text-gray-200 mt-1">{node.status || "unknown"}</p>
             </div>
           </div>
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">Health</p>
+            <p className="text-[12px] uppercase tracking-wide text-gray-500">Health</p>
             <div className="mt-1 inline-flex items-center gap-2 rounded-full border border-dark-500 px-2 py-1 text-xs"
               style={{ color: healthColor(node.health?.level) }}>
               <span
@@ -55,27 +55,27 @@ export default function NodeDetailsPanel({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500">{displayKey("partition")}</p>
+              <p className="text-[12px] uppercase tracking-wide text-gray-500">{displayKey("partition")}</p>
               <p className="text-sm text-gray-200 mt-1">{node.partition || "-"}</p>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500">{displayKey("intent")}</p>
+              <p className="text-[12px] uppercase tracking-wide text-gray-500">{displayKey("intent")}</p>
               <p className="text-sm text-gray-200 mt-1">{node.intent || "-"}</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500">Flow State</p>
+              <p className="text-[12px] uppercase tracking-wide text-gray-500">Flow State</p>
               <p className="text-sm text-gray-200 mt-1">{node.flow_state || "-"}</p>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500">Flow Source</p>
+              <p className="text-[12px] uppercase tracking-wide text-gray-500">Flow Source</p>
               <p className="text-sm text-gray-200 mt-1">{node.flow_source || "-"}</p>
             </div>
           </div>
           {node.meta && Object.keys(node.meta).length > 0 && (
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500">Metadata</p>
+              <p className="text-[12px] uppercase tracking-wide text-gray-500">Metadata</p>
               <pre className="mt-1 text-xs">{JSON.stringify(node.meta, null, 2)}</pre>
             </div>
           )}

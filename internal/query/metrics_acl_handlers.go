@@ -12,10 +12,13 @@ import "net/http"
 func (s *Service) requireMetricsACL(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if s.metricsDenyAll {
-			writeJSON(w, http.StatusForbidden, map[string]string{
-				"error": "metrics access control is enforced but no policy is configured",
-			})
-			return
+			id := identityFromContext(r.Context())
+			if !s.operationalAuthorizer().IsAdmin(id) {
+				writeJSON(w, http.StatusForbidden, map[string]string{
+					"error": "metrics access control is enforced but no policy is configured",
+				})
+				return
+			}
 		}
 		next(w, r)
 	}
@@ -36,8 +39,15 @@ func (s *Service) handleMetricsAccessPreview(w http.ResponseWriter, r *http.Requ
 	}
 	if s.metricsDenyAll {
 		resp["enforced"] = true
-		resp["restricted"] = true
-		resp["unrestricted"] = false
+		if s.operationalAuthorizer().IsAdmin(id) || s.operationalAuthorizer().Unrestricted() {
+			// Fail-closed applies to ordinary identities; admins/operators
+			// retain unrestricted metrics access even without a loaded policy.
+			resp["restricted"] = false
+			resp["unrestricted"] = true
+		} else {
+			resp["restricted"] = true
+			resp["unrestricted"] = false
+		}
 		writeJSON(w, http.StatusOK, resp)
 		return
 	}
@@ -52,6 +62,13 @@ func (s *Service) handleMetricsAccessPreview(w http.ResponseWriter, r *http.Requ
 				resp["partitions"] = partitions
 			}
 		}
+	} else if !s.operationalAuthorizer().Unrestricted() && !s.operationalAuthorizer().IsAdmin(id) {
+		// No policy is configured and operational authorization is fail-closed
+		// by default: report that state instead of advertising unrestricted
+		// access.
+		resp["enforced"] = true
+		resp["restricted"] = true
+		resp["unrestricted"] = false
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

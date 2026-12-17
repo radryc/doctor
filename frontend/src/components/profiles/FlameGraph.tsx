@@ -102,7 +102,7 @@ export default function FlameGraph({ rows, diff = false }: { rows: FlameRow[]; d
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between text-[10px] uppercase tracking-wide text-slate-500">
+      <div className="flex items-center justify-between text-[12px] uppercase tracking-wide text-slate-500">
         <span>{diff ? "Red = more samples, green = fewer" : "Width = samples"}</span>
         <span>{diff ? "flame graph diff" : `${frames.length} frames`}</span>
       </div>
@@ -119,7 +119,7 @@ export default function FlameGraph({ rows, diff = false }: { rows: FlameRow[]; d
           return (
             <div
               key={frame.key}
-              className={`absolute overflow-hidden rounded-sm border border-slate-950/70 px-1 text-[10px] leading-5 text-slate-100/90 ${color}`}
+              className={`absolute overflow-hidden rounded-sm border border-slate-950/70 px-1 text-[12px] leading-5 text-slate-100/90 ${color}`}
               style={{
                 left: `${x}%`,
                 width: `${Math.max(width, 0.15)}%`,

@@ -181,8 +181,23 @@ function DashboardBrowser() {
         {loading ? (
           <div className="xp-empty">Loading…</div>
         ) : filtered.length === 0 ? (
-          <div className="xp-empty">
-            No dashboards found. <button className="btn btn--link" onClick={() => navigate("/dashboards/new")}>Create one</button>
+          <div className="xp-empty dash-empty">
+            <p style={{ marginBottom: "12px" }}>
+              {docs.length === 0
+                ? "No dashboards yet. Create one or import a Grafana/JSON dashboard to get started."
+                : "No dashboards match the current filter."}
+            </p>
+            <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
+              <button className="btn btn--primary" onClick={() => navigate("/dashboards/new")}>
+                <Plus size={12} /> New dashboard
+              </button>
+              <button className="xp-live-btn" onClick={() => setShowImport(true)}>
+                <Upload size={12} /> Import JSON / YAML
+              </button>
+              {docs.length > 0 && search && (
+                <button className="xp-live-btn" onClick={() => setSearch("")}>Clear search</button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="dash-browser-grid">

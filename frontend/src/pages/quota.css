@@ -30,7 +30,7 @@
 }
 
 .quota-card__label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--strata-text-tertiary);
@@ -46,7 +46,7 @@
 
 .quota-card__sub {
   margin-top: 0.15rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--strata-text-tertiary);
 }
 
@@ -75,7 +75,7 @@
 
 .quota-section__header p {
   margin: 0.1rem 0 0;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--strata-text-tertiary);
 }
 
@@ -95,7 +95,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--strata-text-tertiary);
-  font-size: 0.64rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -123,7 +123,7 @@
 
 .quota-subject__key {
   font-family: var(--strata-font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--strata-accent);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -138,7 +138,7 @@
 }
 
 .quota-metric__label {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--strata-text-tertiary);
@@ -159,7 +159,7 @@
 .quota-table th {
   text-align: left;
   padding: 0.55rem 0.8rem;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--strata-text-tertiary);
@@ -198,7 +198,7 @@
   padding: 0.12rem 0.42rem;
   border-radius: 999px;
   border: 1px solid var(--strata-border);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -231,14 +231,14 @@
 
 .quota-limits span {
   display: block;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   color: var(--strata-text-tertiary);
 }
 
 .quota-limits strong {
   display: block;
   font-family: var(--strata-font-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--strata-text-secondary);
 }
@@ -258,7 +258,7 @@
 
 .quota-usage__label {
   flex: 0 0 52px;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   color: var(--strata-text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -290,7 +290,7 @@
 .quota-usage__value {
   flex: 0 0 auto;
   font-family: var(--strata-font-mono);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   color: var(--strata-text-tertiary);
 }
 

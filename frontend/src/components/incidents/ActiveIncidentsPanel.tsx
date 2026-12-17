@@ -52,7 +52,7 @@ export default function ActiveIncidentsPanel() {
           <AlertTriangle size={15} className="text-amber-400" />
           Active incidents
           {incidents.length > 0 && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold">
+            <span className="text-[12px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold">
               {incidents.length}
             </span>
           )}
@@ -65,7 +65,7 @@ export default function ActiveIncidentsPanel() {
         <p className="text-xs text-red-400">{error}</p>
       ) : incidents.length === 0 ? (
         <p className="text-xs text-gray-500 py-3">
-          No active incidents for {partition}. Alert sets on the incident board turn critical alerts into trackable incidents.
+          No active incidents for partition “{partition}”. Alert sets on the incident board turn critical alerts into trackable incidents.
         </p>
       ) : (
         <div className="divide-y divide-dark-600">
@@ -84,12 +84,12 @@ export default function ActiveIncidentsPanel() {
               )}
               <div className="min-w-0 flex-1">
                 <strong className="block truncate text-gray-200 font-medium">{incident.title || incident.set}</strong>
-                <span className="text-[11px] text-gray-500">
+                <span className="text-[12px] text-gray-500">
                   {incident.set} · {incident.groupKey} · {incident.memberAlerts?.length ?? 0} alert(s)
                 </span>
               </div>
-              <span className="text-[10px] uppercase tracking-wide text-gray-500">{incident.state}</span>
-              <span className="text-[11px] tabular-nums text-gray-500">{age(incident.openedAt)}</span>
+              <span className="text-[12px] uppercase tracking-wide text-gray-500">{incident.state}</span>
+              <span className="text-[12px] tabular-nums text-gray-500">{age(incident.openedAt)}</span>
               <ArrowUpRight size={12} className="text-gray-600" />
             </Link>
           ))}

@@ -21,7 +21,7 @@ func TestPrefetchExecutorShadowModeAndBackpressure(t *testing.T) {
 	}
 
 	t.Setenv("PREFETCH_MODE", "shadow")
-	svc := &Service{defaultTenant: "default", logEngine: backend}
+	svc := allowOperationalForTest(&Service{defaultTenant: "default", logEngine: backend})
 	exec := svc.getPrefetchExecutor()
 	exec.now = func() time.Time { return now }
 
@@ -84,7 +84,7 @@ func TestPrefetchExecutorActiveWarmingAndConcurrencyCap(t *testing.T) {
 	prevSamples := globalLoadedSamples.Swap(0)
 	defer globalLoadedSamples.Store(prevSamples)
 
-	svc := &Service{defaultTenant: "default", logEngine: backend}
+	svc := allowOperationalForTest(&Service{defaultTenant: "default", logEngine: backend})
 	exec := svc.getPrefetchExecutor()
 	exec.now = func() time.Time { return now }
 

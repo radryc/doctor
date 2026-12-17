@@ -187,7 +187,7 @@ func TestPagerDutyDeliveryTriggerAndResolve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dispatcher := &Dispatcher{Store: store}
+	dispatcher := &Dispatcher{Store: store, URLPolicy: allowLoopbackDeliveryPolicy()}
 	if err := dispatcher.DispatchOnce(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -14,9 +14,9 @@ const (
 	DriftStateShadowRecovery     = prefetcher.StateShadowRecovery
 	DriftStatePausedBackpressure = prefetcher.StatePausedBackpressure
 
-	defaultDriftMinHitRate        = 0.40
-	defaultShadowRecoveryHitRate  = 0.55
-	defaultNormalPrefetchBudget   = 20
+	defaultDriftMinHitRate         = 0.40
+	defaultShadowRecoveryHitRate   = 0.55
+	defaultNormalPrefetchBudget    = 20
 	defaultThrottledPrefetchBudget = 5
 )
 

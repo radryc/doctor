@@ -7,7 +7,7 @@ import (
 )
 
 func TestMutationOriginCheck(t *testing.T) {
-	svc := &Service{}
+	svc := allowOperationalForTest(&Service{})
 	handler := svc.Handler()
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/dashboards/import", nil)

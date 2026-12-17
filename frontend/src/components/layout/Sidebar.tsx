@@ -5,28 +5,44 @@ import {
 } from "lucide-react";
 import { useConfig } from "../../context/ConfigContext";
 
-const NAV = [
-  { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
-  { to: "/oncall", label: "On-call", icon: CalendarClock, end: false },
-  { to: "/incidents", label: "Incidents", icon: AlertTriangle, end: false },
-  { to: "/errors", label: "Errors", icon: Bug, end: false },
-  { to: "/backups", label: "Backups", icon: DatabaseBackup, end: false },
-  { to: "/rum", label: "RUM", icon: MonitorSmartphone, end: false },
-  { to: "/profiles", label: "Profiles", icon: Flame, end: false },
-  { to: "/dashboards", label: "Dashboards", icon: Layers, end: false },
-  { to: "/services", label: "APM Services", icon: Activity, end: false },
-  { to: "/federation", label: "Federation", icon: Cloud, end: false },
-  { to: "/alerts", label: "Alerts", icon: Bell, end: false },
-  { to: "/slos", label: "SLOs", icon: Target, end: false },
-  { to: "/rules", label: "Recording Rules", icon: ListChecks, end: false },
-  { to: "/quota", label: "Quotas", icon: Gauge, end: false },
-  { to: "/cache", label: "Cache", icon: Zap, end: false },
-  { to: "/traces", label: "Traces", icon: GitBranch, end: false },
-  { to: "/logs", label: "Logs", icon: FileText, end: false },
-  { to: "/metrics", label: "Metrics", icon: BarChart3, end: false },
-  { to: "/sql", label: "SQL", icon: Database, end: false },
-  { to: "/fleet", label: "Fleet", icon: Search, end: false },
-  { to: "/probes", label: "Synthetics", icon: Cpu, end: false },
+const NAV_GROUPS = [
+  {
+    label: "Observe",
+    items: [
+      { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
+      { to: "/rum", label: "RUM", icon: MonitorSmartphone, end: false },
+      { to: "/errors", label: "Errors", icon: Bug, end: false },
+      { to: "/traces", label: "Traces", icon: GitBranch, end: false },
+      { to: "/logs", label: "Logs", icon: FileText, end: false },
+      { to: "/metrics", label: "Metrics", icon: BarChart3, end: false },
+      { to: "/profiles", label: "Profiles", icon: Flame, end: false },
+      { to: "/dashboards", label: "Dashboards", icon: Layers, end: false },
+      { to: "/services", label: "APM Services", icon: Activity, end: false },
+    ],
+  },
+  {
+    label: "Act",
+    items: [
+      { to: "/oncall", label: "On-call", icon: CalendarClock, end: false },
+      { to: "/incidents", label: "Incidents", icon: AlertTriangle, end: false },
+      { to: "/alerts", label: "Alerts", icon: Bell, end: false },
+      { to: "/slos", label: "SLOs", icon: Target, end: false },
+      { to: "/probes", label: "Synthetics", icon: Cpu, end: false },
+    ],
+  },
+  {
+    label: "Data & control",
+    items: [
+      { to: "/backups", label: "Backups", icon: DatabaseBackup, end: false },
+      { to: "/atlas", label: "Atlas Capacity", icon: Cloud, end: false },
+      { to: "/federation", label: "Federation", icon: Cloud, end: false },
+      { to: "/quota", label: "Quotas", icon: Gauge, end: false },
+      { to: "/rules", label: "Recording Rules", icon: ListChecks, end: false },
+      { to: "/cache", label: "Cache", icon: Zap, end: false },
+      { to: "/sql", label: "SQL", icon: Database, end: false },
+      { to: "/fleet", label: "Fleet", icon: Search, end: false },
+    ],
+  },
 ] as const;
 
 interface SidebarProps {
@@ -55,19 +71,24 @@ export default function Sidebar({ onOpenPalette, mobileOpen = false }: SidebarPr
         <kbd>⌘K</kbd>
       </button>
 
-      <nav className="tab-nav">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              "tab-link" + (isActive ? " is-active" : "")
-            }
-          >
-            <Icon className="w-4 h-4" />
-            {label}
-          </NavLink>
+      <nav className="tab-nav" aria-label="Doctor sections">
+        {NAV_GROUPS.map((group) => (
+          <div className="nav-group" key={group.label}>
+            <div className="nav-group__label">{group.label}</div>
+            {group.items.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  "tab-link" + (isActive ? " is-active" : "")
+                }
+              >
+                <Icon className="w-4 h-4" />
+                {label}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
 

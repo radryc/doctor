@@ -20,7 +20,7 @@
   gap: 0.25rem;
   border-radius: 999px;
   padding: 0.16rem 0.52rem;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -75,7 +75,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
   margin-top: 0.6rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--strata-text-tertiary);
 }
 
@@ -91,5 +91,5 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }

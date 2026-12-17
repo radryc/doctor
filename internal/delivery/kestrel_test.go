@@ -30,13 +30,14 @@ func TestKestrelSendCreatesNonCriticalIssue(t *testing.T) {
 	}))
 	defer server.Close()
 
-	runtime := Runtime{Kestrel: KestrelConfig{
+	runtime := testLoopbackRuntime()
+	runtime.Kestrel = KestrelConfig{
 		Enabled:   true,
 		BaseURL:   server.URL,
 		Token:     "machine-token",
 		Project:   "ops",
 		Principal: "doctor-sentinel",
-	}}
+	}
 	message := Message{
 		Kind:       KindAlert,
 		Event:      "firing",
@@ -84,7 +85,8 @@ func TestKestrelSendSkipsResolution(t *testing.T) {
 	}))
 	defer server.Close()
 
-	runtime := Runtime{Kestrel: KestrelConfig{Enabled: true, BaseURL: server.URL, Project: "ops"}}
+	runtime := testLoopbackRuntime()
+	runtime.Kestrel = KestrelConfig{Enabled: true, BaseURL: server.URL, Project: "ops"}
 	message := Message{Kind: KindAlert, Event: "resolved", ID: "fp-123", Severity: "warning"}
 	if err := (KestrelSender{}).Send(context.Background(), runtime, Receiver{Name: "kestrel", Type: "kestrel"}, message); err != nil {
 		t.Fatal(err)
@@ -140,7 +142,7 @@ func TestKestrelReceiverOverridesProjectAndToken(t *testing.T) {
 		Headers:   map[string]string{"X-Kestrel-Principal": "alert-bot"},
 	}
 	message := Message{Kind: KindAlert, Event: "firing", ID: "fp-1", Title: "Disk", Severity: "info"}
-	if err := (KestrelSender{}).Send(context.Background(), Runtime{}, receiver, message); err != nil {
+	if err := (KestrelSender{}).Send(context.Background(), testLoopbackRuntime(), receiver, message); err != nil {
 		t.Fatal(err)
 	}
 	if path != "/api/v1/projects/custom/issues" {

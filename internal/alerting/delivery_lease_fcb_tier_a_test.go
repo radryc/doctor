@@ -50,7 +50,8 @@ func tierADeliveryFixture(t *testing.T, receiverURL, channel string) (*Store, *D
 	}
 	dispatcher := &Dispatcher{
 		Store: store, Client: &http.Client{Timeout: time.Second},
-		Now: func() time.Time { return now }, Owner: "me",
+		URLPolicy: allowLoopbackDeliveryPolicy(),
+		Now:       func() time.Time { return now }, Owner: "me",
 		Logger: log.New(io.Discard, "", 0),
 	}
 	_ = channel

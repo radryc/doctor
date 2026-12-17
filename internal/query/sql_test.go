@@ -97,3 +97,18 @@ func TestDuckDBSQLErrorStatusMapsPolicyDenials(t *testing.T) {
 		}
 	}
 }
+
+func TestDuckDBSQLErrorStatusMapsOverloadAndTimeout(t *testing.T) {
+	cases := []struct {
+		err  error
+		want int
+	}{
+		{fmt.Errorf("rpc error: code = ResourceExhausted desc = isolated SQL queue full (10 busy/queued)"), http.StatusTooManyRequests},
+		{fmt.Errorf("rpc error: code = DeadlineExceeded desc = isolated SQL query exceeded 10s"), http.StatusGatewayTimeout},
+	}
+	for _, tc := range cases {
+		if got := duckDBSQLErrorStatus(tc.err); got != tc.want {
+			t.Fatalf("duckDBSQLErrorStatus(%v) = %d, want %d", tc.err, got, tc.want)
+		}
+	}
+}

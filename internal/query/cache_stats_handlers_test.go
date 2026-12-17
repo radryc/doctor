@@ -56,7 +56,7 @@ func TestMetricQueryEndpointsCacheMissHitAndTenantIsolation(t *testing.T) {
 		},
 	}
 
-	svc := &Service{defaultTenant: "default", logEngine: backend}
+	svc := allowOperationalForTest(&Service{defaultTenant: "default", logEngine: backend})
 	handler := svc.Handler()
 
 	// 1. /api/v1/query instant: miss then hit
@@ -117,11 +117,11 @@ func TestCacheStatsEndpointPrefetchedHitAndRBAC(t *testing.T) {
 	t.Setenv("PREFETCH_STORE", "logengine")
 
 	gate := newAuditTestPolicyGate(t, true)
-	svc := &Service{
+	svc := allowOperationalForTest(&Service{
 		defaultTenant: "default",
 		logEngine:     &fakeLogEngineBackend{},
 		policyGate:    gate,
-	}
+	})
 	handler := svc.Handler()
 
 	// Seed a prefetched entry in L1 for tenant-a (as viewer scope)
@@ -223,7 +223,7 @@ func TestTieredL1L2ValkeyHitBackfillAndPrefetchCandidatesAPI(t *testing.T) {
 	}
 
 	gate := newAuditTestPolicyGate(t, true)
-	svc := &Service{defaultTenant: "default", logEngine: backend, policyGate: gate}
+	svc := allowOperationalForTest(&Service{defaultTenant: "default", logEngine: backend, policyGate: gate})
 	svc.getPrefetchExecutor().now = func() time.Time { return now }
 	handler := svc.Handler()
 

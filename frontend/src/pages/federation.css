@@ -48,7 +48,7 @@
 
 .fed-stat__label {
   color: var(--ui-faint);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -64,7 +64,7 @@
   border-radius: 8px;
   background: color-mix(in oklab, var(--ui-accent) 4%, var(--ui-panel));
   color: var(--ui-muted);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
 .fed-meta code {
@@ -72,7 +72,7 @@
   border-radius: 4px;
   background: var(--ui-overlay);
   color: var(--ui-text);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .fed-banner {
@@ -134,7 +134,7 @@
 .fed-table__head {
   background: var(--ui-elevated);
   color: var(--ui-faint);
-  font-size: 0.63rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -167,7 +167,7 @@
   overflow: hidden;
   color: var(--ui-text);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -176,7 +176,7 @@
 .fed-target small,
 .fed-account small {
   color: var(--ui-faint);
-  font-size: 0.64rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -186,7 +186,7 @@
   flex-direction: column;
   gap: 0.1rem;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .fed-partitions,
@@ -207,7 +207,7 @@
   border-radius: 999px;
   background: var(--ui-elevated);
   color: var(--ui-text);
-  font-size: 0.64rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -216,7 +216,7 @@
 .fed-endpoint {
   overflow: hidden;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -228,7 +228,7 @@
   width: 1.35rem;
   height: 1.35rem;
   border-radius: 5px;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -251,7 +251,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -280,7 +280,7 @@
   gap: 0.45rem;
   color: var(--ui-muted);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
 }
 
 .fed-chevron {
@@ -306,12 +306,12 @@
   gap: 0.35rem 1rem;
   margin-bottom: 0.6rem;
   color: var(--ui-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .fed-detail__meta code {
   color: var(--ui-text);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .fed-detail__error {
@@ -334,7 +334,7 @@
   justify-content: space-between;
   margin: 0 0 0.35rem;
   color: var(--ui-text);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -343,7 +343,7 @@
 .fed-detail__section h4 span {
   color: var(--ui-faint);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.64rem;
+  font-size: 0.75rem;
 }
 
 .fed-detail__list {
@@ -364,7 +364,7 @@
   overflow: hidden;
   color: var(--ui-muted);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -375,7 +375,7 @@
 
 .fed-detail__empty {
   color: var(--ui-faint);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .fed-empty {
@@ -393,7 +393,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   color: var(--ui-faint);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .fed-pager__actions {
@@ -446,7 +446,7 @@
   padding: 1px 7px;
   border-radius: 999px;
   border: 1px solid var(--ui-border);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -511,7 +511,7 @@
 .fed-endpoints__head {
   background: var(--ui-elevated);
   color: var(--ui-faint);
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }

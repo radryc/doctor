@@ -27,7 +27,7 @@ func retryFixture(t *testing.T, status int) (*Store, *Service, *Dispatcher, *int
 	}
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	service := &Service{Store: store, DefaultTenant: "default", DeliveryEnabled: true, Now: func() time.Time { return now }}
-	dispatcher := &Dispatcher{Store: store, Client: server.Client(), Now: func() time.Time { return now }, Owner: "test"}
+	dispatcher := &Dispatcher{Store: store, Client: server.Client(), URLPolicy: allowLoopbackDeliveryPolicy(), Now: func() time.Time { return now }, Owner: "test"}
 	if _, err := service.IngestGuardian(ctx, "default", GuardianAlert{
 		Event: "partition.failing", Partition: "payments", Status: "firing",
 		Severity: "critical", Summary: "failing", FiredAt: now,

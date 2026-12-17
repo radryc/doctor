@@ -280,7 +280,7 @@ export default function QuotaPage() {
       .finally(() => setLoading(false));
     api
       .getAlertRuleCost(tenant)
-      .then(setRuleCost)
+      .then((cost) => setRuleCost(cost && Array.isArray(cost.groups) ? cost : null))
       .catch(() => setRuleCost(null));
   }, [config.default_tenant]);
 
@@ -526,14 +526,14 @@ export default function QuotaPage() {
         </>
       )}
 
-      {ruleCost && ruleCost.groups.length > 0 && (
+      {ruleCost && Array.isArray(ruleCost.groups) && ruleCost.groups.length > 0 && (
         <div className="quota-section">
           <div className="panel-header">
             <div className="panel-header__left">
               <h3>Alert rule evaluation cost</h3>
               <p>
-                Estimated ${ruleCost.estimatedMonthlyUsd.toFixed(2)}/month at $
-                {ruleCost.unitUsd.toFixed(6)} per evaluation.
+                Estimated ${Number(ruleCost.estimatedMonthlyUsd ?? 0).toFixed(2)}/month at $
+                {Number(ruleCost.unitUsd ?? 0).toFixed(6)} per evaluation.
               </p>
             </div>
           </div>

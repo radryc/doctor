@@ -174,14 +174,14 @@ export default function RecordingRulesPage() {
           </button>
           <div className="flex items-center gap-2 mb-4 flex-wrap">
             <h2 className="text-lg font-semibold text-slate-100">Rule group</h2>
-            <span className="text-[10px] px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-300 bg-sky-500/10">
+            <span className="text-[12px] px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-300 bg-sky-500/10">
               per partition
             </span>
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-              <label className="block text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[12px] uppercase tracking-wider text-slate-500 mb-1">
                 Partition
               </label>
               <input
@@ -202,12 +202,12 @@ export default function RecordingRulesPage() {
                   <option key={partition} value={partition} />
                 ))}
               </datalist>
-              <p className="mt-2 text-[11px] text-slate-500">
+              <p className="mt-2 text-[12px] text-slate-500">
                 The rule group is stored under this partition. The API path is
                 <code className="text-slate-400"> /v1/rules/{editorPartition || "{partition}"}/{editorGroup || "{group}"}</code>.
               </p>
 
-              <label className="block text-[10px] uppercase tracking-wider text-slate-500 mb-1 mt-4">
+              <label className="block text-[12px] uppercase tracking-wider text-slate-500 mb-1 mt-4">
                 Group
               </label>
               <input
@@ -219,14 +219,14 @@ export default function RecordingRulesPage() {
             </div>
 
             <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-              <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">
+              <div className="text-[12px] uppercase tracking-wider text-slate-500 mb-2">
                 YAML
               </div>
               <textarea
                 value={editorYaml}
                 onChange={(event) => setEditorYaml(event.target.value)}
                 spellCheck={false}
-                className="h-[340px] w-full resize-y rounded border border-slate-700 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-300 outline-none focus:border-sky-500/60"
+                className="h-[340px] w-full resize-y rounded border border-slate-700 bg-slate-950 p-3 font-mono text-[12px] leading-relaxed text-slate-300 outline-none focus:border-sky-500/60"
               />
             </div>
           </div>
@@ -274,11 +274,11 @@ export default function RecordingRulesPage() {
           </button>
           <div className="flex items-center gap-2 mb-4 flex-wrap">
             <h2 className="text-lg font-semibold text-slate-100">{selected.group}</h2>
-            <span className="text-[10px] px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-300 bg-sky-500/10">
+            <span className="text-[12px] px-1.5 py-0.5 rounded border border-sky-500/30 text-sky-300 bg-sky-500/10">
               {selected.partition}
             </span>
             {selected.interval && (
-              <span className="text-[10px] text-slate-500">every {selected.interval}</span>
+              <span className="text-[12px] text-slate-500">every {selected.interval}</span>
             )}
             <div className="ml-auto flex items-center gap-2">
               <button
@@ -311,7 +311,7 @@ export default function RecordingRulesPage() {
               {yamlLoading ? (
                 <div className="p-6 text-xs text-slate-500">Loading rule group…</div>
               ) : (
-                <pre className="p-4 text-[11px] leading-relaxed text-slate-300 overflow-x-auto whitespace-pre">
+                <pre className="p-4 text-[12px] leading-relaxed text-slate-300 overflow-x-auto whitespace-pre">
                   {yaml || "Rule group is empty."}
                 </pre>
               )}
@@ -324,7 +324,7 @@ export default function RecordingRulesPage() {
               </div>
               <div className="p-4">
                 {evalResult ? (
-                  <pre className="text-[11px] leading-relaxed text-slate-300 overflow-x-auto whitespace-pre-wrap">
+                  <pre className="text-[12px] leading-relaxed text-slate-300 overflow-x-auto whitespace-pre-wrap">
                     {evalResult}
                   </pre>
                 ) : (
@@ -399,7 +399,7 @@ export default function RecordingRulesPage() {
                 <Plus className="w-3.5 h-3.5" />
                 Create rule group
               </button>
-              <pre className="text-[11px] leading-relaxed text-slate-300 bg-slate-950 border border-slate-800 rounded p-3 overflow-x-auto whitespace-pre">
+              <pre className="text-[12px] leading-relaxed text-slate-300 bg-slate-950 border border-slate-800 rounded p-3 overflow-x-auto whitespace-pre">
 {`curl -fsS -X PUT \\
   http://<doctor-rules>:18081/v1/rules/{partition}/shard-health \\
   -H 'Content-Type: application/yaml' \\
@@ -412,13 +412,13 @@ export default function RecordingRulesPage() {
                 <button
                   type="button"
                   onClick={() => void copyExample()}
-                  className="text-[10px] px-2 py-1 rounded border border-slate-700 text-slate-400 hover:text-slate-200 inline-flex items-center gap-1"
+                  className="text-[12px] px-2 py-1 rounded border border-slate-700 text-slate-400 hover:text-slate-200 inline-flex items-center gap-1"
                 >
                   <Copy className="w-3 h-3" />
                   {copied ? "Copied" : "Copy"}
                 </button>
               </div>
-              <pre className="text-[11px] leading-relaxed text-slate-300 bg-slate-950 border border-slate-800 rounded p-3 overflow-x-auto whitespace-pre">
+              <pre className="text-[12px] leading-relaxed text-slate-300 bg-slate-950 border border-slate-800 rounded p-3 overflow-x-auto whitespace-pre">
                 {EXAMPLE_RULE}
               </pre>
             </div>
@@ -453,7 +453,7 @@ export default function RecordingRulesPage() {
                           event.stopPropagation();
                           void testGroup(group);
                         }}
-                        className="px-2 py-0.5 rounded border border-emerald-600/40 bg-emerald-500/10 text-emerald-300 text-[10px] hover:bg-emerald-500/20 inline-flex items-center gap-1"
+                        className="px-2 py-0.5 rounded border border-emerald-600/40 bg-emerald-500/10 text-emerald-300 text-[12px] hover:bg-emerald-500/20 inline-flex items-center gap-1"
                       >
                         <Play className="w-3 h-3" />
                         Test
@@ -488,7 +488,7 @@ function EngineStatus({
         <Activity className="w-3.5 h-3.5 text-sky-400" />
         <span className="text-xs font-medium text-slate-200">Engine</span>
         <span
-          className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${
+          className={`inline-flex items-center gap-1 text-[12px] px-1.5 py-0.5 rounded border ${
             leader
               ? "border-emerald-500/30 text-emerald-300 bg-emerald-500/10"
               : "border-amber-500/30 text-amber-300 bg-amber-500/10"
@@ -497,9 +497,9 @@ function EngineStatus({
           <span className={`w-1.5 h-1.5 rounded-full ${leader ? "bg-emerald-400" : "bg-amber-400"}`} />
           {status ? (leader ? "Leader" : "Standby") : "Unknown"}
         </span>
-        <code className="text-[10px] text-slate-500">{status?.rulerId || "doctor-rules"}</code>
+        <code className="text-[12px] text-slate-500">{status?.rulerId || "doctor-rules"}</code>
         {status?.lease && (
-          <span className="text-[10px] text-slate-500 ml-auto">
+          <span className="text-[12px] text-slate-500 ml-auto">
             lease renew {status.lease.renew} · TTL {status.lease.ttl}
           </span>
         )}
@@ -511,11 +511,11 @@ function EngineStatus({
         <Metric label="Last load" value={formatTime(scheduler?.lastLoad)} />
       </div>
       {scheduler?.lastError && (
-        <div className="mt-3 text-[11px] text-rose-300">
+        <div className="mt-3 text-[12px] text-rose-300">
           Last load error: {scheduler.lastError}
         </div>
       )}
-      {error && <div className="mt-3 text-[11px] text-amber-300">{error}</div>}
+      {error && <div className="mt-3 text-[12px] text-amber-300">{error}</div>}
     </div>
   );
 }
@@ -523,7 +523,7 @@ function EngineStatus({
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div>
+      <div className="text-[12px] uppercase tracking-wider text-slate-500">{label}</div>
       <div className="text-sm text-slate-200 mt-0.5">{value}</div>
     </div>
   );

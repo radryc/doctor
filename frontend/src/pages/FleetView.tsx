@@ -151,7 +151,7 @@ export default function FleetView({
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="truncate text-base font-semibold text-gray-100">{partition.region}</span>
                   <span
-                    className="rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    className="rounded-full border px-2 py-0.5 text-[12px] font-bold uppercase tracking-wide"
                     style={{
                       color,
                       borderColor: `color-mix(in oklab, ${color} 35%, transparent)`,
@@ -200,7 +200,7 @@ export default function FleetView({
             </div>
 
             {(alertCounts[partition.id]?.firing ?? 0) > 0 && (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px]">
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[12px]">
                 <span className="flex min-w-0 items-center gap-1.5 text-rose-300">
                   <AlertTriangle size={12} className="shrink-0" />
                   <span className="truncate">
@@ -215,7 +215,7 @@ export default function FleetView({
                       event.stopPropagation();
                       onOpenAlerts(partition);
                     }}
-                    className="shrink-0 rounded border border-rose-400/40 px-1.5 py-0.5 text-[10px] text-rose-200 hover:bg-rose-500/15"
+                    className="shrink-0 rounded border border-rose-400/40 px-1.5 py-0.5 text-[12px] text-rose-200 hover:bg-rose-500/15"
                   >
                     Alerts →
                   </button>
@@ -231,7 +231,7 @@ export default function FleetView({
                     event.stopPropagation();
                     onSelectHub(focusAsset);
                   }}
-                  className="rounded border border-accent-blue/40 bg-accent-blue/10 px-2 py-1 text-[10px] font-medium text-accent-blue hover:bg-accent-blue/20"
+                  className="rounded border border-accent-blue/40 bg-accent-blue/10 px-2 py-1 text-[12px] font-medium text-accent-blue hover:bg-accent-blue/20"
                 >
                   Traffic &amp; RTO →
                 </button>
@@ -241,15 +241,15 @@ export default function FleetView({
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-lg border border-dark-600 bg-dark-900/60 px-2 py-1.5">
                 <div className="text-sm font-bold tabular-nums text-emerald-300">{partition.summary.healthyAssets}</div>
-                <div className="text-[10px] uppercase tracking-wide text-gray-600">Healthy</div>
+                <div className="text-[12px] uppercase tracking-wide text-gray-600">Healthy</div>
               </div>
               <div className="rounded-lg border border-dark-600 bg-dark-900/60 px-2 py-1.5">
                 <div className="text-sm font-bold tabular-nums text-amber-300">{partition.summary.attentionAssets}</div>
-                <div className="text-[10px] uppercase tracking-wide text-gray-600">Attention</div>
+                <div className="text-[12px] uppercase tracking-wide text-gray-600">Attention</div>
               </div>
               <div className="rounded-lg border border-dark-600 bg-dark-900/60 px-2 py-1.5">
                 <div className="text-sm font-bold tabular-nums text-rose-300">{partition.summary.failingAssets}</div>
-                <div className="text-[10px] uppercase tracking-wide text-gray-600">Failing</div>
+                <div className="text-[12px] uppercase tracking-wide text-gray-600">Failing</div>
               </div>
             </div>
 
@@ -271,7 +271,7 @@ export default function FleetView({
                           <span className="min-w-0 flex-1 truncate text-xs text-gray-400" title={intent.name}>
                             {intent.name}
                           </span>
-                          <span className="shrink-0 text-[10px] tabular-nums text-gray-600">
+                          <span className="shrink-0 text-[12px] tabular-nums text-gray-600">
                             {intent.assets.length}
                           </span>
                           <span className="flex shrink-0 items-center gap-1 border-l border-dark-600 pl-2">
@@ -290,7 +290,7 @@ export default function FleetView({
                               />
                             ))}
                             {intent.assets.length > 12 && (
-                              <span className="text-[9px] text-gray-600">+{intent.assets.length - 12}</span>
+                              <span className="text-[12px] text-gray-600">+{intent.assets.length - 12}</span>
                             )}
                           </span>
                         </div>
@@ -298,7 +298,7 @@ export default function FleetView({
                     })}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-gray-600">
+                  <p className="text-[12px] text-gray-600">
                     Topology details unavailable — health counts come from Guardian.
                   </p>
                 )}

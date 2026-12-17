@@ -616,7 +616,7 @@ export default function AlertsPage() {
         <header className="border-b border-slate-800 px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--strata-accent-text)]">Sentinel</p>
+              <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[var(--strata-accent-text)]">Sentinel</p>
               <h1 className="mt-1 text-xl font-semibold">Alerts & delivery</h1>
               <p className="mt-1 text-xs text-slate-500">
                 Partition-scoped alert state, silences, sources, receivers, and delivery log.
@@ -746,13 +746,13 @@ export default function AlertsPage() {
                     <button
                       type="button"
                       onClick={() => setAlertFilter("")}
-                      className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[11px] text-cyan-300"
+                      className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[12px] text-cyan-300"
                       title="Clear the alert-name filter"
                     >
                       alert: {alertFilter} ×
                     </button>
                   )}
-                  <span className="ml-auto text-[11px] text-slate-500">{filteredAlerts.length} alerts</span>
+                  <span className="ml-auto text-[12px] text-slate-500">{filteredAlerts.length} alerts</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -774,25 +774,25 @@ export default function AlertsPage() {
                           onClick={() => setSelected(alert)}
                         >
                           <td className="px-3 py-2">
-                            <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${severityClass(alert.severity)}`}>
+                            <span className={`rounded border px-1.5 py-0.5 text-[12px] font-semibold uppercase ${severityClass(alert.severity)}`}>
                               {alert.severity}
                             </span>
                           </td>
                           <td className="px-3 py-2">
-                            <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${statusClass(alert.status)}`}>
+                            <span className={`rounded border px-1.5 py-0.5 text-[12px] font-semibold uppercase ${statusClass(alert.status)}`}>
                               {alert.status}
                             </span>
                           </td>
                           <td className="px-3 py-2">
                             <div className="font-medium text-slate-200">{alert.labels.alertname || alert.fingerprint.slice(0, 12)}</div>
-                            <div className="mt-0.5 truncate text-[10px] text-slate-500">{alert.partition} · {alert.tenant}</div>
+                            <div className="mt-0.5 truncate text-[12px] text-slate-500">{alert.partition} · {alert.tenant}</div>
                           </td>
                           <td className="px-3 py-2 text-slate-400">{alert.source}</td>
                           <td className="px-3 py-2 text-slate-400">{age(alert.startsAt)}</td>
                           <td className="px-3 py-2">
                             <div className="flex items-center gap-1">
-                              {alert.acked && <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 text-[10px] text-emerald-300">ack</span>}
-                              {alert.silenceIds?.length ? <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1 text-[10px] text-amber-300">silenced</span> : null}
+                              {alert.acked && <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 text-[12px] text-emerald-300">ack</span>}
+                              {alert.silenceIds?.length ? <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1 text-[12px] text-amber-300">silenced</span> : null}
                               {alert.status === "firing" && (
                                 <button
                                   type="button"
@@ -827,9 +827,9 @@ export default function AlertsPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h2 className="text-sm font-semibold text-slate-100">{selected.labels.alertname}</h2>
-                          <p className="mt-1 text-[11px] text-slate-500">{selected.source} · {selected.partition}</p>
+                          <p className="mt-1 text-[12px] text-slate-500">{selected.source} · {selected.partition}</p>
                         </div>
-                        <span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${severityClass(selected.severity)}`}>{selected.severity}</span>
+                        <span className={`rounded border px-1.5 py-0.5 text-[12px] uppercase ${severityClass(selected.severity)}`}>{selected.severity}</span>
                       </div>
                       <p className="mt-3 text-xs text-slate-300">{selected.annotations?.summary || "No summary"}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
@@ -876,7 +876,7 @@ export default function AlertsPage() {
                       </div>
                     </div>
                     <div className="flex-1 overflow-auto p-4 text-xs">
-                      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">Timeline</h3>
+                      <h3 className="mb-2 text-[12px] font-bold uppercase tracking-wide text-slate-500">Timeline</h3>
                       <div className="space-y-2 border-l border-slate-700 pl-3">
                         <div><Clock3 size={12} className="inline" /> Started {new Date(selected.startsAt).toLocaleString()}</div>
                         {selected.lastNotifiedAt && <div><Send size={12} className="inline" /> Last notified {new Date(selected.lastNotifiedAt).toLocaleString()}</div>}
@@ -903,7 +903,7 @@ export default function AlertsPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold">Subspace alerts</h2>
-                  <p className="text-[11px] text-slate-500">Platform-wide events delivered to an explicit audience.</p>
+                  <p className="text-[12px] text-slate-500">Platform-wide events delivered to an explicit audience.</p>
                 </div>
                 {can(caps, "alerts.subspace.write") && (
                   <button type="button" onClick={() => setBroadcastOpen(true)} className="btn btn--primary text-xs">
@@ -921,16 +921,16 @@ export default function AlertsPage() {
                       <tr key={alert.fingerprint}>
                         <td className="px-3 py-2">
                           <div className="font-medium text-slate-200">{alert.labels.alertname}</div>
-                          <div className="text-[10px] text-slate-500">{alert.annotations?.summary}</div>
+                          <div className="text-[12px] text-slate-500">{alert.annotations?.summary}</div>
                         </td>
-                        <td className="px-3 py-2"><span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${severityClass(alert.severity)}`}>{alert.severity}</span></td>
+                        <td className="px-3 py-2"><span className={`rounded border px-1.5 py-0.5 text-[12px] uppercase ${severityClass(alert.severity)}`}>{alert.severity}</span></td>
                         <td className="px-3 py-2 text-slate-400">
                           {alert.audience?.type === "partitions" || alert.audience?.type === "partition-owners"
                             ? (alert.audience.partitions || []).join(", ")
                             : alert.audience?.type || "—"}
                         </td>
                         <td className="px-3 py-2 text-slate-500">{alert.sourcePartition || "—"}</td>
-                        <td className="px-3 py-2"><span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${statusClass(alert.status)}`}>{alert.status}</span></td>
+                        <td className="px-3 py-2"><span className={`rounded border px-1.5 py-0.5 text-[12px] uppercase ${statusClass(alert.status)}`}>{alert.status}</span></td>
                         <td className="px-3 py-2 text-right">
                           {can(caps, "alerts.subspace.write") && alert.status !== "resolved" && (
                             <button type="button" onClick={() => void resolveSubspace(alert)} className="btn text-xs">Resolve</button>
@@ -968,7 +968,7 @@ export default function AlertsPage() {
               <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold">Silences</h2>
-                  <p className="text-[11px] text-slate-500">Active, scheduled, and expired silences for {partition}.</p>
+                  <p className="text-[12px] text-slate-500">Active, scheduled, and expired silences for {partition}.</p>
                 </div>
                 <BellOff size={16} className="text-slate-500" />
               </div>
@@ -981,12 +981,12 @@ export default function AlertsPage() {
                     {silences.map((silence) => (
                       <tr key={silence.id}>
                         <td className="px-3 py-2">{silence.scope || "matcher"}</td>
-                        <td className="px-3 py-2 text-[10px] text-slate-400">{(silence.matchers ?? []).map((m) => `${m.name}${m.operator}${m.value}`).join(", ")}</td>
+                        <td className="px-3 py-2 text-[12px] text-slate-400">{(silence.matchers ?? []).map((m) => `${m.name}${m.operator}${m.value}`).join(", ")}</td>
                         <td className="px-3 py-2 text-slate-400">{silence.createdBy || "—"}</td>
                         <td className="px-3 py-2 text-slate-400">{new Date(silence.endsAt).toLocaleString()}</td>
                         <td className="px-3 py-2 text-right">
                           {can(caps, "alerts.silence") && (
-                            <button type="button" onClick={() => void removeSilence(silence)} className="text-rose-400 hover:text-rose-300"><Trash2 size={13} /></button>
+                            <button type="button" aria-label="Delete silence" title="Delete silence" onClick={() => void removeSilence(silence)} className="text-rose-400 hover:text-rose-300"><Trash2 size={13} /></button>
                           )}
                         </td>
                       </tr>
@@ -1015,39 +1015,39 @@ export default function AlertsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-semibold">AWS alarm selection</h2>
-                    <p className="text-[11px] text-slate-500">Only matching CloudWatch alarms are processed by Sentinel.</p>
+                    <p className="text-[12px] text-slate-500">Only matching CloudWatch alarms are processed by Sentinel.</p>
                   </div>
                   <button type="button" onClick={() => void savePolicy()} disabled={!can(caps, "alerts.sources.write")} className="btn text-xs">Save</button>
                 </div>
                 <textarea
                   value={policyText}
                   onChange={(event) => setPolicyText(event.target.value)}
-                  className="mt-3 h-72 w-full rounded border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-slate-300"
+                  className="mt-3 h-72 w-full rounded border border-slate-800 bg-slate-950 p-3 font-mono text-[12px] text-slate-300"
                   spellCheck={false}
                 />
-                {policy && <p className="mt-2 text-[11px] text-slate-500">Default: {policy.default} · unscoped: {policy.unscoped || "ignore"}</p>}
+                {policy && <p className="mt-2 text-[12px] text-slate-500">Default: {policy.default} · unscoped: {policy.unscoped || "ignore"}</p>}
               </section>
               <section className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-semibold">GCP policy selection</h2>
-                    <p className="text-[11px] text-slate-500">Only matching Cloud Monitoring alert policies are processed by Sentinel.</p>
+                    <p className="text-[12px] text-slate-500">Only matching Cloud Monitoring alert policies are processed by Sentinel.</p>
                   </div>
                   <button type="button" onClick={() => void saveGCPPolicy()} disabled={!can(caps, "alerts.sources.write")} className="btn text-xs">Save</button>
                 </div>
                 <textarea
                   value={gcpPolicyText}
                   onChange={(event) => setGCPPolicyText(event.target.value)}
-                  className="mt-3 h-72 w-full rounded border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-slate-300"
+                  className="mt-3 h-72 w-full rounded border border-slate-800 bg-slate-950 p-3 font-mono text-[12px] text-slate-300"
                   spellCheck={false}
                 />
-                {gcpPolicy && <p className="mt-2 text-[11px] text-slate-500">Default: {gcpPolicy.default}</p>}
+                {gcpPolicy && <p className="mt-2 text-[12px] text-slate-500">Default: {gcpPolicy.default}</p>}
               </section>
               <section className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-semibold">Guardian alert policy</h2>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[12px] text-slate-500">
                       {partition ? (
                         <>
                           Saved per partition — editing{" "}
@@ -1075,7 +1075,7 @@ export default function AlertsPage() {
                 {partition ? (
                   <>
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <label className="text-[11px] text-slate-400">
+                      <label className="text-[12px] text-slate-400">
                         Attention delay
                         <input
                           value={guardianAttentionFor}
@@ -1084,7 +1084,7 @@ export default function AlertsPage() {
                           className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs"
                         />
                       </label>
-                      <label className="text-[11px] text-slate-400">
+                      <label className="text-[12px] text-slate-400">
                         Error delay
                         <input
                           value={guardianErrorFor}
@@ -1093,7 +1093,7 @@ export default function AlertsPage() {
                           className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs"
                         />
                       </label>
-                      <label className="text-[11px] text-slate-400">
+                      <label className="text-[12px] text-slate-400">
                         Observability failure delay
                         <input
                           value={guardianUnavailableFor}
@@ -1103,11 +1103,11 @@ export default function AlertsPage() {
                         />
                       </label>
                     </div>
-                    <p className="mt-2 text-[10px] text-slate-500">
+                    <p className="mt-2 text-[12px] text-slate-500">
                       Observability failures mean Guardian could not read the partition (for example a status read
                       deadline), so health is unknown rather than failing.
                     </p>
-                    <label className="mt-3 flex items-center gap-2 text-[11px] text-slate-400">
+                    <label className="mt-3 flex items-center gap-2 text-[12px] text-slate-400">
                       <input
                         type="checkbox"
                         checked={guardianAlertOnLocked}
@@ -1115,7 +1115,7 @@ export default function AlertsPage() {
                       />
                       Alert on locked drift (off by default)
                     </label>
-                    <p className="mt-2 text-[10px] text-slate-500">
+                    <p className="mt-2 text-[12px] text-slate-500">
                       Use Go durations such as <span className="font-mono">30m</span> or{" "}
                       <span className="font-mono">2h</span>. Defaults are{" "}
                       <span className="font-mono">5m</span> for errors and observability failures,{" "}
@@ -1124,7 +1124,7 @@ export default function AlertsPage() {
                     </p>
                   </>
                 ) : (
-                  <p className="mt-3 text-[11px] text-slate-500">Select a partition to edit its Guardian policy.</p>
+                  <p className="mt-3 text-[12px] text-slate-500">Select a partition to edit its Guardian policy.</p>
                 )}
               </section>
             </div>
@@ -1158,7 +1158,7 @@ export default function AlertsPage() {
               <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
                 <div>
                   <h2 className="text-sm font-semibold">Delivery log</h2>
-                  <p className="text-[11px] text-slate-500">Outbox attempts, retries, and failures for {partition}.</p>
+                  <p className="text-[12px] text-slate-500">Outbox attempts, retries, and failures for {partition}.</p>
                 </div>
                 <Send size={16} className="text-slate-500" />
               </div>
@@ -1170,9 +1170,9 @@ export default function AlertsPage() {
                   <tbody className="divide-y divide-slate-800">
                     {delivery.map((record) => (
                       <tr key={record.id}>
-                        <td className="px-3 py-2 font-mono text-[10px] text-slate-400">{record.fingerprint.slice(0, 12)}</td>
+                        <td className="px-3 py-2 font-mono text-[12px] text-slate-400">{record.fingerprint.slice(0, 12)}</td>
                         <td className="px-3 py-2">{record.channel}</td>
-                        <td className="px-3 py-2"><span className={`rounded border px-1.5 py-0.5 text-[10px] ${record.status === "failed" ? "border-rose-500/30 text-rose-300" : "border-slate-600 text-slate-400"}`}>{record.status}</span></td>
+                        <td className="px-3 py-2"><span className={`rounded border px-1.5 py-0.5 text-[12px] ${record.status === "failed" ? "border-rose-500/30 text-rose-300" : "border-slate-600 text-slate-400"}`}>{record.status}</span></td>
                         <td className="px-3 py-2">{record.attempts}</td>
                         <td className="max-w-[280px] truncate px-3 py-2 text-rose-300/80">{record.lastError || "—"}</td>
                         <td className="px-3 py-2 text-slate-500">{record.updatedAt ? new Date(record.updatedAt).toLocaleTimeString() : "—"}</td>
@@ -1189,27 +1189,27 @@ export default function AlertsPage() {
 
       {broadcastOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Broadcast subspace alert" className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold">Broadcast subspace alert</h2>
-                <p className="mt-1 text-[11px] text-slate-500">Deliver a platform event to an explicit audience.</p>
+                <p className="mt-1 text-[12px] text-slate-500">Deliver a platform event to an explicit audience.</p>
               </div>
-              <button type="button" onClick={() => setBroadcastOpen(false)} className="text-slate-500 hover:text-slate-200"><XCircle size={16} /></button>
+              <button type="button" aria-label="Close broadcast modal" onClick={() => setBroadcastOpen(false)} className="text-slate-500 hover:text-slate-200"><XCircle size={16} /></button>
             </div>
-            <label className="mt-4 block text-[11px] text-slate-400">Alert name</label>
+            <label className="mt-4 block text-[12px] text-slate-400">Alert name</label>
             <input value={broadcastName} onChange={(e) => setBroadcastName(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" />
-            <label className="mt-3 block text-[11px] text-slate-400">Summary</label>
+            <label className="mt-3 block text-[12px] text-slate-400">Summary</label>
             <input value={broadcastSummary} onChange={(e) => setBroadcastSummary(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" />
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <label className="block text-[11px] text-slate-400">Severity
+              <label className="block text-[12px] text-slate-400">Severity
                 <select value={broadcastSeverity} onChange={(e) => setBroadcastSeverity(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs">
                   <option value="info">Info</option>
                   <option value="warning">Warning</option>
                   <option value="critical">Critical</option>
                 </select>
               </label>
-              <label className="block text-[11px] text-slate-400">Audience
+              <label className="block text-[12px] text-slate-400">Audience
                 <select value={broadcastAudience} onChange={(e) => setBroadcastAudience(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs">
                   <option value="partition-owners">Partition owners</option>
                   <option value="partitions">Specific partitions</option>
@@ -1221,15 +1221,15 @@ export default function AlertsPage() {
             </div>
             {(broadcastAudience === "partitions" || broadcastAudience === "partition-owners" || broadcastAudience === "groups") && (
               <>
-                <label className="mt-3 block text-[11px] text-slate-400">{broadcastAudience === "groups" ? "Groups" : "Partitions"} (comma separated)</label>
+                <label className="mt-3 block text-[12px] text-slate-400">{broadcastAudience === "groups" ? "Groups" : "Partitions"} (comma separated)</label>
                 <input value={broadcastTargets} onChange={(e) => setBroadcastTargets(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" />
               </>
             )}
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <label className="block text-[11px] text-slate-400">Dedupe key (optional)
+              <label className="block text-[12px] text-slate-400">Dedupe key (optional)
                 <input value={broadcastDedupe} onChange={(e) => setBroadcastDedupe(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" />
               </label>
-              <label className="block text-[11px] text-slate-400">Expires (minutes)
+              <label className="block text-[12px] text-slate-400">Expires (minutes)
                 <input value={broadcastMinutes} onChange={(e) => setBroadcastMinutes(e.target.value)} type="number" min="1" className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" />
               </label>
             </div>
@@ -1243,27 +1243,27 @@ export default function AlertsPage() {
 
       {silenceFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Silence alert" className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold">Silence alert</h2>
-                <p className="mt-1 text-[11px] text-slate-500">Only matching alerts stop notifying. State keeps updating.</p>
+                <p className="mt-1 text-[12px] text-slate-500">Only matching alerts stop notifying. State keeps updating.</p>
               </div>
-              <button type="button" onClick={() => setSilenceFor(null)} className="text-slate-500 hover:text-slate-200"><XCircle size={16} /></button>
+              <button type="button" aria-label="Close silence modal" onClick={() => setSilenceFor(null)} className="text-slate-500 hover:text-slate-200"><XCircle size={16} /></button>
             </div>
-            <label className="mt-4 block text-[11px] text-slate-400">Scope</label>
+            <label className="mt-4 block text-[12px] text-slate-400">Scope</label>
             <select value={silenceScope} onChange={(e) => setSilenceScope(e.target.value)} className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs">
               <option value="instance">This alert instance</option>
               <option value="rule">This rule in {partition}</option>
               <option value="service">This service in {partition}</option>
               <option value="partition">Entire partition {partition}</option>
             </select>
-            <label className="mt-3 block text-[11px] text-slate-400">Duration (minutes)</label>
+            <label className="mt-3 block text-[12px] text-slate-400">Duration (minutes)</label>
             <input value={silenceMinutes} onChange={(e) => setSilenceMinutes(e.target.value)} type="number" min="1" max="10080" className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" />
-            <label className="mt-3 block text-[11px] text-slate-400">Comment</label>
+            <label className="mt-3 block text-[12px] text-slate-400">Comment</label>
             <textarea value={silenceComment} onChange={(e) => setSilenceComment(e.target.value)} className="mt-1 h-20 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs" placeholder="Why is this silenced?" />
             {silenceScope === "partition" && !can(caps, "alerts.silence.partition") && (
-              <p className="mt-2 text-[11px] text-rose-300">Entire-partition silence requires elevated permission.</p>
+              <p className="mt-2 text-[12px] text-rose-300">Entire-partition silence requires elevated permission.</p>
             )}
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setSilenceFor(null)} className="btn text-xs">Cancel</button>

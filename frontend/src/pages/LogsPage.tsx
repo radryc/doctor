@@ -484,18 +484,6 @@ export default function LogsPage() {
               ))}
             </select>
           </label>
-          <button
-            type="button"
-            className="log-query-run"
-            onClick={() => {
-              if (started) void load();
-              else setStarted(true);
-            }}
-            disabled={loading}
-            title="Run the log query with the selected partition and filters"
-          >
-            {loading ? "Running…" : "Run"}
-          </button>
           {componentFilter && (
             <span className="facet-chip">
               service: {componentFilter}
@@ -663,16 +651,18 @@ export default function LogsPage() {
 
       {/* 3-pane layout: sidebar + histogram + log table */}
       <div className="panel-body">
-        <div className="logs-3pane">
-          {/* Left: Facet sidebar */}
-          <div className="logs-3pane__sidebar">
-            <LogFacetSidebar
-              records={allRecords}
-              activeFilters={facetFilters}
-              onInclude={handleFacetInclude}
-              onExclude={handleFacetExclude}
-            />
-          </div>
+        <div className={"logs-3pane" + (allRecords.length === 0 ? " logs-3pane--single" : "")}>
+          {/* Left: Facet sidebar (only when there are results to facet) */}
+          {allRecords.length > 0 && (
+            <div className="logs-3pane__sidebar">
+              <LogFacetSidebar
+                records={allRecords}
+                activeFilters={facetFilters}
+                onInclude={handleFacetInclude}
+                onExclude={handleFacetExclude}
+              />
+            </div>
+          )}
 
           {/* Right: histogram + table */}
           <div className="logs-3pane__main">

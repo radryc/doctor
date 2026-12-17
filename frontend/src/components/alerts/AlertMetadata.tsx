@@ -140,7 +140,7 @@ function CopyButton({ text }: { text: string }) {
           window.setTimeout(() => setCopied(false), 1200);
         });
       }}
-      className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[10px] text-slate-400 hover:border-cyan-500/40 hover:text-cyan-300"
+      className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[12px] text-slate-400 hover:border-cyan-500/40 hover:text-cyan-300"
     >
       {copied ? <Check size={11} /> : <Copy size={11} />}
       {copied ? "Copied" : "Copy"}
@@ -155,7 +155,7 @@ function RawJson({ data }: { data: Record<string, string> }) {
       <div className="flex justify-end">
         <CopyButton text={text} />
       </div>
-      <pre className="max-h-48 overflow-auto rounded border border-slate-800 bg-slate-950 p-2 text-[10px] leading-relaxed text-slate-300">
+      <pre className="max-h-48 overflow-auto rounded border border-slate-800 bg-slate-950 p-2 text-[12px] leading-relaxed text-slate-300">
         {text}
       </pre>
     </div>
@@ -193,7 +193,7 @@ function MetadataSection({
   return (
     <section className="mb-5 last:mb-0">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+        <h3 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">
           {title}
           <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-600">
             {entries.length}
@@ -203,7 +203,7 @@ function MetadataSection({
           <button
             type="button"
             onClick={() => setShowRaw((value) => !value)}
-            className="inline-flex items-center gap-1 text-[10px] text-slate-500 hover:text-cyan-300"
+            className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-cyan-300"
             title={showRaw ? "Show parsed values" : "Show raw JSON"}
           >
             <Code2 size={11} />
@@ -213,7 +213,7 @@ function MetadataSection({
       </div>
 
       {entries.length === 0 ? (
-        <p className="text-[11px] text-slate-600">None</p>
+        <p className="text-[12px] text-slate-600">None</p>
       ) : showRaw ? (
         <RawJson data={data} />
       ) : (
@@ -221,7 +221,7 @@ function MetadataSection({
           {groups.map((group) => (
             <div key={group.name || "root"}>
               {group.name && (
-                <div className="mb-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-600">
+                <div className="mb-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-slate-600">
                   {group.name}
                 </div>
               )}
@@ -229,12 +229,12 @@ function MetadataSection({
                 {group.entries.map((entry) => (
                   <div key={entry.key} className="contents">
                     <dt
-                      className="truncate text-[10px] text-slate-500"
+                      className="truncate text-[12px] text-slate-500"
                       title={entry.key}
                     >
                       {entry.label}
                     </dt>
-                    <dd className="min-w-0 text-[11px] leading-snug text-slate-300">
+                    <dd className="min-w-0 text-[12px] leading-snug text-slate-300">
                       {isUrl(entry.value) ? (
                         <a
                           href={entry.value}
@@ -247,12 +247,12 @@ function MetadataSection({
                         </a>
                       ) : STATE_VALUES.has(entry.value.toLowerCase()) ? (
                         <span
-                          className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${stateClass(entry.value)}`}
+                          className={`inline-block rounded border px-1.5 py-0.5 text-[12px] font-semibold uppercase ${stateClass(entry.value)}`}
                         >
                           {entry.value}
                         </span>
                       ) : isLongText(entry.key, entry.value) ? (
-                        <code className="block whitespace-pre-wrap break-words rounded border border-slate-800 bg-slate-950/70 px-1.5 py-1 font-mono text-[10px] text-slate-300">
+                        <code className="block whitespace-pre-wrap break-words rounded border border-slate-800 bg-slate-950/70 px-1.5 py-1 font-mono text-[12px] text-slate-300">
                           {entry.value}
                         </code>
                       ) : (

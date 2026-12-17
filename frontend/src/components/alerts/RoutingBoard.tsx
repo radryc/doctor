@@ -223,24 +223,24 @@ function RouteAlertRow({
       <GripVertical size={13} className="hidden shrink-0 text-slate-600 sm:block" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="break-words text-[11px] font-medium text-slate-200">{name}</span>
+          <span className="break-words text-[12px] font-medium text-slate-200">{name}</span>
           {severity ? (
-            <span className={`rounded border px-1 py-0.5 text-[9px] font-semibold uppercase ${severityBadgeClass(severity)}`}>
+            <span className={`rounded border px-1 py-0.5 text-[12px] font-semibold uppercase ${severityBadgeClass(severity)}`}>
               {severity}
             </span>
           ) : null}
         </div>
-        {meta ? <div className="mt-0.5 break-words text-[10px] leading-snug text-slate-500">{meta}</div> : null}
+        {meta ? <div className="mt-0.5 break-words text-[12px] leading-snug text-slate-500">{meta}</div> : null}
         {description ? (
-          <div className="mt-1 break-words text-[10px] leading-snug text-slate-500/80">{description}</div>
+          <div className="mt-1 break-words text-[12px] leading-snug text-slate-500/80">{description}</div>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        <span className="text-[9px] uppercase tracking-wide text-slate-600">to</span>
+        <span className="text-[12px] uppercase tracking-wide text-slate-600">to</span>
         <select
           value={destination}
           onChange={(event) => onAssign(event.target.value)}
-          className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] text-slate-300 sm:w-40"
+          className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[12px] text-slate-300 sm:w-40"
           aria-label={ariaLabel}
         >
           <option value="">Default routing</option>
@@ -567,7 +567,7 @@ export default function RoutingBoard({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold">Destinations & routing</h2>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[12px] text-slate-500">
               Endpoints and credentials are owned by <span className="text-slate-300">{partition}</span>.
               Drag an alert onto a destination to route it.
             </p>
@@ -595,10 +595,10 @@ export default function RoutingBoard({
                 setRaw(event.target.value);
                 setDirty(true);
               }}
-              className="h-[360px] w-full resize-y rounded border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-slate-300"
+              className="h-[360px] w-full resize-y rounded border border-slate-800 bg-slate-950 p-3 font-mono text-[12px] text-slate-300"
               spellCheck={false}
             />
-            <p className="mt-2 text-[10px] text-slate-500">
+            <p className="mt-2 text-[12px] text-slate-500">
               Route precedence: explicit alert destination → partition destination → label routes → default destination.
             </p>
           </div>
@@ -610,15 +610,15 @@ export default function RoutingBoard({
                 onDrop={(event) => void handleDrop(event, null)}
                 className="rounded-lg border border-dashed border-slate-700 bg-slate-950/50 p-3.5"
               >
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-300">
+                <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-slate-300">
                   <GripVertical size={13} className="text-slate-500" />
                   Default destination
-                  <span className="rounded border border-slate-700 px-1 text-[9px] font-normal uppercase text-slate-500">fallback</span>
+                  <span className="rounded border border-slate-700 px-1 text-[12px] font-normal uppercase text-slate-500">fallback</span>
                 </div>
-                <p className="mt-1 text-[10px] leading-snug text-slate-500">
+                <p className="mt-1 text-[12px] leading-snug text-slate-500">
                   Alerts with no explicit or partition assignment go here. Drop an alert to clear its explicit route.
                 </p>
-                <label className="mt-3 block text-[10px] uppercase tracking-wide text-slate-500">
+                <label className="mt-3 block text-[12px] uppercase tracking-wide text-slate-500">
                   Send unmatched alerts to
                   <select
                     value={local.defaultReceiver || ""}
@@ -654,15 +654,15 @@ export default function RoutingBoard({
                 }}
                 className="rounded-lg border border-dashed border-slate-700 bg-slate-950/50 p-3.5"
               >
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-300">
+                <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-slate-300">
                   <GripVertical size={13} className="text-slate-500" />
                   Partition destination
-                  <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1 text-[9px] font-normal uppercase text-sky-300">{partition}</span>
+                  <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1 text-[12px] font-normal uppercase text-sky-300">{partition}</span>
                 </div>
-                <p className="mt-1 text-[10px] leading-snug text-slate-500">
+                <p className="mt-1 text-[12px] leading-snug text-slate-500">
                   Send every alert in {partition} to one destination. Explicit alerts still win.
                 </p>
-                <label className="mt-3 block text-[10px] uppercase tracking-wide text-slate-500">
+                <label className="mt-3 block text-[12px] uppercase tracking-wide text-slate-500">
                   Send all partition alerts to
                   <select
                     value={local.partitionReceiver || ""}
@@ -680,8 +680,8 @@ export default function RoutingBoard({
 
             <div>
               <div className="flex items-center justify-between">
-                <h3 className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Destinations</h3>
-                <span className="text-[10px] text-slate-500">{local.receivers.length} configured</span>
+                <h3 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Destinations</h3>
+                <span className="text-[12px] text-slate-500">{local.receivers.length} configured</span>
               </div>
               <div className="mt-2 grid grid-cols-1 gap-3 xl:grid-cols-2">
                 {local.receivers.map((receiver, index) => {
@@ -707,22 +707,22 @@ export default function RoutingBoard({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="break-all text-xs font-semibold text-slate-200">{receiver.name}</span>
-                            <span className="rounded border border-slate-700 px-1 py-0.5 text-[9px] uppercase text-slate-400">
+                            <span className="rounded border border-slate-700 px-1 py-0.5 text-[12px] uppercase text-slate-400">
                               {TYPE_LABELS[receiver.type] || receiver.type}
                             </span>
                             {receiver.severities && receiver.severities.length > 0 && (
-                              <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1 py-0.5 text-[9px] uppercase text-violet-300">
+                              <span className="rounded border border-violet-500/30 bg-violet-500/10 px-1 py-0.5 text-[12px] uppercase text-violet-300">
                                 {receiver.severities.join(" / ")}
                               </span>
                             )}
                             {isDefault && (
-                              <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 py-0.5 text-[9px] text-emerald-300">default</span>
+                              <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1 py-0.5 text-[12px] text-emerald-300">default</span>
                             )}
                             {isPartition && (
-                              <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1 py-0.5 text-[9px] text-sky-300">partition</span>
+                              <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1 py-0.5 text-[12px] text-sky-300">partition</span>
                             )}
                           </div>
-                          <p className="mt-1 text-[11px] leading-snug text-slate-400">{receiver.description || "No description"}</p>
+                          <p className="mt-1 text-[12px] leading-snug text-slate-400">{receiver.description || "No description"}</p>
                         </div>
                         {canWrite && (
                           <div className="flex shrink-0 gap-1">
@@ -738,26 +738,26 @@ export default function RoutingBoard({
                       <dl className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-800/80 pt-2 sm:grid-cols-2">
                         {receiver.target && (
                           <div className="min-w-0">
-                            <dt className="text-[9px] uppercase tracking-wide text-slate-600">Target</dt>
-                            <dd className="break-all font-mono text-[10px] leading-snug text-slate-400">
+                            <dt className="text-[12px] uppercase tracking-wide text-slate-600">Target</dt>
+                            <dd className="break-all font-mono text-[12px] leading-snug text-slate-400">
                               {receiver.target}
                             </dd>
                           </div>
                         )}
                         <div className="min-w-0">
-                          <dt className="text-[9px] uppercase tracking-wide text-slate-600">Endpoint</dt>
-                          <dd className="break-all font-mono text-[10px] leading-snug text-slate-400">
+                          <dt className="text-[12px] uppercase tracking-wide text-slate-600">Endpoint</dt>
+                          <dd className="break-all font-mono text-[12px] leading-snug text-slate-400">
                             {receiver.url || "—"}
                           </dd>
                         </div>
                         <div className="min-w-0">
-                          <dt className="text-[9px] uppercase tracking-wide text-slate-600">Credential</dt>
-                          <dd className="break-all font-mono text-[10px] leading-snug text-slate-400">
+                          <dt className="text-[12px] uppercase tracking-wide text-slate-600">Credential</dt>
+                          <dd className="break-all font-mono text-[12px] leading-snug text-slate-400">
                             {receiver.secretEnv || "—"}
                           </dd>
                         </div>
                       </dl>
-                      <div className="mt-2 flex items-center gap-1.5 text-[10px] text-slate-500">
+                      <div className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-500">
                         <span className="inline-block h-1.5 w-1.5 rounded-full bg-slate-600" />
                         {assignedCount.get(receiver.name) ?? 0} alert(s) routed here
                       </div>
@@ -774,9 +774,9 @@ export default function RoutingBoard({
 
             <div>
               <div className="flex items-center justify-between">
-                <h3 className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Label routes</h3>
+                <h3 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Label routes</h3>
                 {canWrite && (
-                  <button type="button" onClick={addRoute} className="text-[11px] text-[var(--strata-accent-text)] hover:underline">
+                  <button type="button" onClick={addRoute} className="text-[12px] text-[var(--strata-accent-text)] hover:underline">
                     <Plus size={11} className="inline" /> Add route
                   </button>
                 )}
@@ -785,7 +785,7 @@ export default function RoutingBoard({
                 {local.routes.map((route, index) => (
                   <div key={`${route.name}-${index}`} className="rounded-md border border-slate-800 bg-slate-950/60 p-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                      <span className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">
                         Route {index + 1}
                       </span>
                       <button type="button" onClick={() => removeRoute(index)} className="rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-rose-300" aria-label="Remove route">
@@ -793,16 +793,16 @@ export default function RoutingBoard({
                       </button>
                     </div>
                     <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
-                      <label className="block text-[10px] text-slate-500">
+                      <label className="block text-[12px] text-slate-500">
                         Name
                         <input
                           value={route.name}
                           onChange={(event) => updateRoute(index, { ...route, name: event.target.value })}
-                          className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                          className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[12px] text-slate-200"
                           placeholder="critical-to-pagerduty"
                         />
                       </label>
-                      <label className="block text-[10px] text-slate-500">
+                      <label className="block text-[12px] text-slate-500">
                         Match
                         <input
                           value={(route.match ?? []).map((matcher) => `${matcher.name}${matcher.operator}${matcher.value}`).join(",")}
@@ -819,16 +819,16 @@ export default function RoutingBoard({
                               });
                             updateRoute(index, { ...route, match: matchers });
                           }}
-                          className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-200"
+                          className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[12px] text-slate-200"
                           placeholder="severity=critical"
                         />
                       </label>
-                      <label className="block text-[10px] text-slate-500">
+                      <label className="block text-[12px] text-slate-500">
                         Destination
                         <select
                           value={route.receivers[0] || ""}
                           onChange={(event) => updateRoute(index, { ...route, receivers: event.target.value ? [event.target.value] : [] })}
-                          className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                          className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[12px] text-slate-200"
                         >
                           <option value="">Choose destination</option>
                           {local.receivers.map((receiver) => (
@@ -840,7 +840,7 @@ export default function RoutingBoard({
                   </div>
                 ))}
                 {local.routes.length === 0 && (
-                  <p className="text-[10px] text-slate-500">
+                  <p className="text-[12px] text-slate-500">
                     No label routes. Use a route to send, for example, all critical alerts to PagerDuty and the rest to Slack.
                   </p>
                 )}
@@ -853,7 +853,7 @@ export default function RoutingBoard({
       <section className="rounded-lg border border-slate-800 bg-slate-900/50">
         <div className="border-b border-slate-800 px-4 py-3">
           <h2 className="text-sm font-semibold">Route alerts</h2>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[12px] text-slate-500">
             Drag an alert card onto a destination above. Each card shows its current explicit destination.
           </p>
         </div>
@@ -863,14 +863,14 @@ export default function RoutingBoard({
               <div className="flex flex-col gap-2 border-b border-slate-800/80 bg-slate-950 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="break-words text-xs font-medium text-slate-200">{group.group}</div>
-                  <div className="text-[10px] text-slate-500">{group.partition} · {group.alerts?.length ?? 0} alerts</div>
+                  <div className="text-[12px] text-slate-500">{group.partition} · {group.alerts?.length ?? 0} alerts</div>
                 </div>
                 <select
                   value=""
                   onChange={(event) => {
                     if (event.target.value) void assignGroup(group.group, event.target.value === "__default__" ? null : event.target.value);
                   }}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] text-slate-300 sm:w-48"
+                  className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[12px] text-slate-300 sm:w-48"
                   aria-label={`Assign all alerts in ${group.group}`}
                 >
                   <option value="">Route whole group…</option>
@@ -903,7 +903,7 @@ export default function RoutingBoard({
                   />
                 ))}
                 {(group.alerts?.length ?? 0) === 0 && (
-                  <span className="text-[10px] text-slate-500">No alerts in this group yet.</span>
+                  <span className="text-[12px] text-slate-500">No alerts in this group yet.</span>
                 )}
               </div>
             </div>
@@ -912,11 +912,11 @@ export default function RoutingBoard({
             <div className="rounded-md border border-slate-800 bg-slate-950/50 p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-slate-200">Source alerts</span>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[12px] text-slate-500">
                   generated by Guardian, CloudWatch, Cloud Monitoring, or Alertmanager
                 </span>
               </div>
-              <p className="mt-1 text-[10px] leading-snug text-slate-500">
+              <p className="mt-1 text-[12px] leading-snug text-slate-500">
                 These alerts have no rule, so they are routed by{" "}
                 <span className="font-mono text-slate-400">source</span> and{" "}
                 <span className="font-mono text-slate-400">alertname</span>. Dragging one here writes an
@@ -928,10 +928,10 @@ export default function RoutingBoard({
                   return (
                     <div key={source}>
                       <div className="mb-2 flex items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        <span className="text-[12px] font-bold uppercase tracking-wide text-slate-400">
                           {SOURCE_LABELS[source] || source}
                         </span>
-                        <span className="text-[10px] text-slate-600">{cards.length}</span>
+                        <span className="text-[12px] text-slate-600">{cards.length}</span>
                       </div>
                       <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                         {cards.map((card) => (
@@ -991,7 +991,7 @@ export default function RoutingBoard({
             <div className="sticky top-0 z-10 -mx-5 -mt-5 flex items-start justify-between gap-3 border-b border-slate-800 bg-slate-900 px-5 pb-3 pt-5">
               <div>
                 <h2 className="text-sm font-semibold">{draft.index === null ? "Add destination" : "Edit destination"}</h2>
-                <p className="mt-1 text-[11px] text-slate-500">Credentials live in environment variables, never in the config.</p>
+                <p className="mt-1 text-[12px] text-slate-500">Credentials live in environment variables, never in the config.</p>
               </div>
               <button type="button" onClick={() => setDraft(null)} className="text-slate-500 hover:text-slate-200" aria-label="Close">
                 <X size={16} />
@@ -1008,11 +1008,11 @@ export default function RoutingBoard({
                   }`}
                 >
                   <span className="flex items-center gap-2 text-slate-200">{endpointIcon(type)}{TYPE_LABELS[type]}</span>
-                  <span className="mt-1 block text-[10px] text-slate-500">{TYPE_PRESETS[type].description}</span>
+                  <span className="mt-1 block text-[12px] text-slate-500">{TYPE_PRESETS[type].description}</span>
                 </button>
               ))}
             </div>
-            <label className="mt-4 block text-[11px] text-slate-400">
+            <label className="mt-4 block text-[12px] text-slate-400">
               Name
               <input
                 value={draft.receiver.name}
@@ -1021,7 +1021,7 @@ export default function RoutingBoard({
                 placeholder="payments-pagerduty"
               />
             </label>
-            <label className="mt-3 block text-[11px] text-slate-400">
+            <label className="mt-3 block text-[12px] text-slate-400">
               Description
               <input
                 value={draft.receiver.description ?? ""}
@@ -1031,7 +1031,7 @@ export default function RoutingBoard({
             </label>
             {draft.receiver.type === "fcb" && (
               <>
-                <label className="mt-3 block text-[11px] text-slate-400">
+                <label className="mt-3 block text-[12px] text-slate-400">
                   Target (optional: FCM topic or FCB target ID)
                   <input
                     value={draft.receiver.target ?? ""}
@@ -1040,14 +1040,14 @@ export default function RoutingBoard({
                     placeholder="payments (blank = on-call rotation)"
                   />
                 </label>
-                <p className="mt-2 text-[10px] text-slate-500">
+                <p className="mt-2 text-[12px] text-slate-500">
                   Create the target and assign devices in the FCB On-Call Console. The bridge URL, shared secret, and default target come from the Sentinel FCB config; no per-receiver URL or credential is needed here.
                 </p>
               </>
             )}
             {draft.receiver.type === "kestrel" && (
               <>
-                <label className="mt-3 block text-[11px] text-slate-400">
+                <label className="mt-3 block text-[12px] text-slate-400">
                   Project key
                   <input
                     value={draft.receiver.target ?? ""}
@@ -1056,14 +1056,14 @@ export default function RoutingBoard({
                     placeholder="ops"
                   />
                 </label>
-                <p className="mt-2 text-[10px] text-slate-500">
+                <p className="mt-2 text-[12px] text-slate-500">
                   Non-critical alerts become issues in this Kestrel project. The base URL and API token default to the Sentinel Kestrel config (DOCTOR_SENTINEL_KESTREL_URL / DOCTOR_SENTINEL_KESTREL_TOKEN).
                 </p>
               </>
             )}
             {draft.receiver.type !== "fcb" && (
               <>
-                <label className="mt-3 block text-[11px] text-slate-400">
+                <label className="mt-3 block text-[12px] text-slate-400">
                   {draft.receiver.type === "kestrel" ? "Kestrel base URL" : "URL"}
                   <input
                     value={draft.receiver.url ?? ""}
@@ -1071,7 +1071,7 @@ export default function RoutingBoard({
                     className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs"
                   />
                 </label>
-                <label className="mt-3 block text-[11px] text-slate-400">
+                <label className="mt-3 block text-[12px] text-slate-400">
                   {draft.receiver.type === "kestrel" ? "Kestrel URL environment variable" : "Webhook URL environment variable"}
                   <input
                     value={draft.receiver.urlEnv ?? ""}
@@ -1080,7 +1080,7 @@ export default function RoutingBoard({
                     placeholder={draft.receiver.type === "kestrel" ? "KESTREL_URL" : "TEAMS_ONCALL_WEBHOOK_URL"}
                   />
                 </label>
-                <label className="mt-3 block text-[11px] text-slate-400">
+                <label className="mt-3 block text-[12px] text-slate-400">
                   {draft.receiver.type === "kestrel" ? "Kestrel API token environment variable" : "Credential environment variable"}
                   <input
                     value={draft.receiver.secretEnv ?? ""}
@@ -1089,12 +1089,12 @@ export default function RoutingBoard({
                     placeholder={draft.receiver.type === "kestrel" ? "KESTREL_API_TOKEN" : "PAGERDUTY_ROUTING_KEY"}
                   />
                 </label>
-                <p className="mt-2 text-[10px] text-slate-500">
+                <p className="mt-2 text-[12px] text-slate-500">
                   Teams and Zoom receivers accept alert and incident events. Incident updates use the same outbox and delivery log.
                 </p>
               </>
             )}
-            <label className="mt-3 block text-[11px] text-slate-400">
+            <label className="mt-3 block text-[12px] text-slate-400">
               Deliver only these severities (comma separated; blank = all)
               <input
                 value={(draft.receiver.severities ?? []).join(", ")}

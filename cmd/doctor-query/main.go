@@ -188,6 +188,17 @@ func main() {
 		svc.SetMetricsDenyAll(true)
 		log.Printf("metrics ACL enforce without a policy source: denying all metrics reads")
 	}
+	operationalAuthz := access.NewOperationalAuthorizer(access.OperationalOptions{
+		Gate:              policyGate,
+		AdminGroups:       cfg.AccessAdminGroups,
+		OperatorGroups:    cfg.AccessOperatorGroups,
+		AllowUnrestricted: cfg.AccessAllowUnrestricted,
+	})
+	svc.SetOperationalAuthorizer(operationalAuthz)
+	svc.SetMetricsToken(cfg.MetricsToken)
+	if cfg.AccessAllowUnrestricted {
+		log.Printf("WARNING: DOCTOR_ACCESS_ALLOW_UNRESTRICTED=true: operational authorization is disabled (development only)")
+	}
 
 	federationTokens, tokenSource := buildFederationTokenResolver(cfg, sharedFS)
 	if federationTokens != nil {
@@ -318,7 +329,7 @@ func main() {
 		log.Printf("gcp federation enabled via %s (legacy single backend)", cfg.GCPBackendURL)
 	}
 
-	gate, authMiddleware, webAuth, cleanup, err := setupSecurity(ctx, cfg)
+	gate, authMiddleware, webAuth, revocations, cleanup, err := setupSecurity(ctx, cfg)
 	if err != nil {
 		log.Fatalf("setup security: %v", err)
 	}
@@ -387,6 +398,9 @@ func main() {
 	}
 	if webAuth != nil {
 		handler = webAuth.Handler(handler)
+		if revocations != nil {
+			handler = auth.LogoutRevocationMiddleware(revocations, "doctor_session", auth.LogoutPathFromRedirect(cfg.OIDCRedirectURL))(handler)
+		}
 	}
 
 	server := &http.Server{
@@ -428,7 +442,7 @@ func main() {
 // setupSecurity builds the authentication middleware and the access gate.
 // It returns a cleanup function for resources that must be released at
 // shutdown.
-func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *auth.Middleware, *authz.WebAuthenticator, func(), error) {
+func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *auth.Middleware, *authz.WebAuthenticator, *auth.RevocationStore, func(), error) {
 	authCfg := auth.Config{
 		Issuer:          cfg.OIDCIssuer,
 		Audience:        cfg.OIDCAudience,
@@ -447,20 +461,26 @@ func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *
 	}
 	verifier, err := auth.NewVerifier(authCfg)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, nil, err
+	}
+	revocations, err := auth.NewRevocationStore(auth.SessionRevocationFile(cfg.SessionDir))
+	if err != nil {
+		return nil, nil, nil, nil, nil, err
 	}
 	if verifier != nil {
+		verifier = auth.NewRevokingVerifier(verifier, revocations)
 		log.Printf("authentication enabled (issuer=%q require=%v)", cfg.OIDCIssuer, cfg.AuthRequire)
 	} else {
 		log.Printf("WARNING: authentication disabled; telemetry APIs (including /api/v1) are PUBLIC. " +
 			"Set DOCTOR_OIDC_ISSUER/AUDIENCE or DOCTOR_BREAK_GLASS_TOKEN to require authentication")
 	}
 	middleware := auth.NewMiddleware(verifier, cfg.AuthRequire, authCfg.ExemptPaths, log.Default())
+	middleware.SetMetricsToken(cfg.MetricsToken)
 
 	webAuth, err := auth.NewWebAuthenticator(ctx, authCfg, verifier)
 	if err != nil {
 		if cfg.OIDCRequireLogin {
-			return nil, nil, nil, nil, fmt.Errorf("browser login is required but OIDC discovery failed: %w", err)
+			return nil, nil, nil, nil, nil, fmt.Errorf("browser login is required but OIDC discovery failed: %w", err)
 		}
 		log.Printf("browser login disabled: %v", err)
 		webAuth = nil
@@ -468,12 +488,12 @@ func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *
 		log.Printf("browser login enabled (client=%q)", cfg.OIDCClientID)
 	}
 	if webAuth == nil && cfg.OIDCRequireLogin {
-		return nil, nil, nil, nil, errors.New("DOCTOR_OIDC_REQUIRE_LOGIN is set but browser login is not configured (issuer, client id, client secret, and redirect URL are required)")
+		return nil, nil, nil, nil, nil, errors.New("DOCTOR_OIDC_REQUIRE_LOGIN is set but browser login is not configured (issuer, client id, client secret, and redirect URL are required)")
 	}
 
 	resolver, cleanup, err := buildAccessResolver(ctx, cfg)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, nil, err
 	}
 
 	enforce := map[access.Signal]bool{}
@@ -487,7 +507,7 @@ func setupSecurity(ctx context.Context, cfg config.QueryConfig) (*access.Gate, *
 	gate := access.NewGate(resolver, enforce, log.Default(), nil)
 	log.Printf("access resolver=%s mode=%s enforceLogs=%v enforceTraces=%v",
 		resolver.ResolverName(), cfg.AccessMode, enforce[access.SignalLogs], enforce[access.SignalTraces])
-	return gate, middleware, webAuth, cleanup, nil
+	return gate, middleware, webAuth, revocations, cleanup, nil
 }
 
 func buildAccessResolver(ctx context.Context, cfg config.QueryConfig) (access.Resolver, func(), error) {
